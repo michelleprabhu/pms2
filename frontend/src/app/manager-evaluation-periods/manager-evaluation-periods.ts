@@ -1,16 +1,15 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 
 interface ReviewPeriod {
   id: number;
-  name: string;
-  startDate: string;
-  endDate: string;
+  period_name: string;
+  start_date: string;
+  end_date: string;
   status: string;
-  employeeCount: number;
-  evaluationsCompleted?: number;
-  evaluationsPending?: number;
+  period_type?: string;
 }
 
 @Component({
@@ -20,20 +19,47 @@ interface ReviewPeriod {
   templateUrl: './manager-evaluation-periods.html',
   styleUrls: ['./manager-evaluation-periods.css']
 })
-export class ManagerEvaluationPeriodsComponent {
+export class ManagerEvaluationPeriodsComponent implements OnInit {
   isSidebarCollapsed = false;
+  isLoading = false;
+  activeReviewPeriods: ReviewPeriod[] = [];
+  completedReviewPeriods: ReviewPeriod[] = [];
+  private apiUrl = 'http://localhost:5003/api';
 
-  activeReviewPeriods: ReviewPeriod[] = [
-    { id: 1, name: 'Q1 2025', startDate: 'Jan 1, 2025', endDate: 'Mar 31, 2025', status: 'Active', employeeCount: 3, evaluationsCompleted: 1, evaluationsPending: 2 }
-  ];
+  constructor(
+    private router: Router,
+    private http: HttpClient
+  ) { }
 
-  completedReviewPeriods: ReviewPeriod[] = [
-    { id: 3, name: 'Q3 2024', startDate: 'Jul 1, 2024', endDate: 'Sep 30, 2024', status: 'Completed', employeeCount: 3 },
-    { id: 4, name: 'Q2 2024', startDate: 'Apr 1, 2024', endDate: 'Jun 30, 2024', status: 'Completed', employeeCount: 3 },
-    { id: 5, name: 'Q1 2024', startDate: 'Jan 1, 2024', endDate: 'Mar 31, 2024', status: 'Completed', employeeCount: 3 }
-  ];
+  ngOnInit() {
+    this.loadReviewPeriods();
+  }
 
-  constructor(private router: Router) {}
+  loadReviewPeriods() {
+    this.isLoading = true;
+    const token = localStorage.getItem('token');
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`
+    });
+
+    this.http.get<any[]>(`${this.apiUrl}/review-periods`, { headers }).subscribe({
+      next: (periods) => {
+        this.activeReviewPeriods = periods.filter(p => p.status === 'Open');
+        this.completedReviewPeriods = periods.filter(p => p.status === 'Closed');
+        this.isLoading = false;
+      },
+      error: (err) => {
+        console.error('Failed to load review periods:', err);
+        this.isLoading = false;
+      }
+    });
+  }
+
+  formatDate(dateString: string): string {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  }
 
   toggleSidebar() {
     this.isSidebarCollapsed = !this.isSidebarCollapsed;
@@ -55,8 +81,8 @@ export class ManagerEvaluationPeriodsComponent {
     this.router.navigate(['/manager-evaluation'], { queryParams: { periodId: periodId } });
   }
 
-  viewEmployees(periodId: number) {
-    this.router.navigate(['/manager-evaluation'], { queryParams: { periodId: periodId } });
+  navigateToSelfEvaluation() {
+    this.router.navigate(['/manager-self-evaluation']);
   }
 
   signOut() {
@@ -64,9 +90,4 @@ export class ManagerEvaluationPeriodsComponent {
     localStorage.removeItem('user');
     this.router.navigate(['/login']);
   }
-
-  navigateToSelfEvaluation() {
-    this.router.navigate(['/manager-self-evaluation-details']);
-  }
 }
-

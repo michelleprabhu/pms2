@@ -23,7 +23,7 @@ class User(UserMixin, AuditMixin, db.Model):
     # owned_goals relationship removed - goals are now linked to score_cards, not directly to users
     owned_competencies = db.relationship('Competency', foreign_keys='Competency.owner_id', back_populates='owner', lazy=True)
     owned_score_cards = db.relationship('ScoreCard', foreign_keys='ScoreCard.user_id', back_populates='user', lazy=True)
-    owned_evaluations = db.relationship('Evaluation', foreign_keys='Evaluation.user_id', back_populates='user', lazy=True)
+    # owned_evaluations removed - evaluations are linked to score_cards, not directly to users
     received_notifications = db.relationship('Notification', foreign_keys='Notification.recipient_id', back_populates='recipient', lazy=True)
     created_users = db.relationship('User', foreign_keys='User.created_by', remote_side=[id], lazy=True)
     updated_users = db.relationship('User', foreign_keys='User.updated_by', remote_side=[id], lazy=True)

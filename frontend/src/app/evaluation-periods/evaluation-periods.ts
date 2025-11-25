@@ -1,7 +1,9 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { PermissionService } from '../../services/permission.service';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { EvaluationService } from '../../services/evaluation.service';
 
 interface ReviewPeriod {
   id: number;
@@ -21,24 +23,100 @@ interface ReviewPeriod {
   templateUrl: './evaluation-periods.html',
   styleUrls: ['./evaluation-periods.css']
 })
-export class EvaluationPeriodsComponent {
+export class EvaluationPeriodsComponent implements OnInit {
   isSidebarCollapsed = false;
+  isLoading = false;
+  private apiUrl = 'http://localhost:5003/api';
 
-  activeReviewPeriods: ReviewPeriod[] = [
-    { id: 1, name: 'Q1 2025', startDate: 'Jan 1, 2025', endDate: 'Mar 31, 2025', status: 'Active', employeeCount: 14, evaluationsCompleted: 7, evaluationsPending: 7 }
-  ];
-
-  completedReviewPeriods: ReviewPeriod[] = [
-    { id: 3, name: 'Q3 2024', startDate: 'Jul 1, 2024', endDate: 'Sep 30, 2024', status: 'Completed', employeeCount: 248 },
-    { id: 4, name: 'Q2 2024', startDate: 'Apr 1, 2024', endDate: 'Jun 30, 2024', status: 'Completed', employeeCount: 240 },
-    { id: 5, name: 'Q1 2024', startDate: 'Jan 1, 2024', endDate: 'Mar 31, 2024', status: 'Completed', employeeCount: 235 },
-    { id: 6, name: 'Annual 2023', startDate: 'Jan 1, 2023', endDate: 'Dec 31, 2023', status: 'Completed', employeeCount: 220 }
-  ];
+  activeReviewPeriods: ReviewPeriod[] = [];
+  completedReviewPeriods: ReviewPeriod[] = [];
 
   constructor(
     private router: Router,
-    public permissionService: PermissionService
-  ) {}
+    public permissionService: PermissionService,
+    private http: HttpClient,
+    private evaluationService: EvaluationService
+  ) { }
+
+  ngOnInit() {
+    this.loadReviewPeriods();
+  }
+
+  loadReviewPeriods() {
+    this.isLoading = true;
+    const token = localStorage.getItem('token');
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`
+    });
+
+    // Fetch all review periods
+    this.http.get<any[]>(`${this.apiUrl}/review-periods`, { headers }).subscribe({
+      next: (periods) => {
+        const active: ReviewPeriod[] = [];
+        const completed: ReviewPeriod[] = [];
+
+        // Process each period and fetch evaluation counts
+        const periodPromises = periods.map((period: any) => {
+          return this.evaluationService.getAllEvaluations(period.id).toPromise().then((evaluations: any) => {
+            const completedCount = evaluations.filter((e: any) => e.status === 'Completed').length;
+            const pendingCount = evaluations.length - completedCount;
+
+            const reviewPeriod: ReviewPeriod = {
+              id: period.id,
+              name: period.period_name,
+              startDate: this.formatDate(period.start_date),
+              endDate: this.formatDate(period.end_date),
+              status: period.status,
+              employeeCount: evaluations.length,
+              evaluationsCompleted: completedCount,
+              evaluationsPending: pendingCount
+            };
+
+            if (period.status === 'Open') {
+              active.push(reviewPeriod);
+            } else {
+              completed.push(reviewPeriod);
+            }
+          }).catch((err) => {
+            console.error(`Failed to load evaluations for period ${period.id}:`, err);
+            // Still add period without evaluation counts
+            const reviewPeriod: ReviewPeriod = {
+              id: period.id,
+              name: period.period_name,
+              startDate: this.formatDate(period.start_date),
+              endDate: this.formatDate(period.end_date),
+              status: period.status,
+              employeeCount: 0,
+              evaluationsCompleted: 0,
+              evaluationsPending: 0
+            };
+
+            if (period.status === 'Open') {
+              active.push(reviewPeriod);
+            } else {
+              completed.push(reviewPeriod);
+            }
+          });
+        });
+
+        Promise.all(periodPromises).then(() => {
+          this.activeReviewPeriods = active;
+          this.completedReviewPeriods = completed;
+          this.isLoading = false;
+        });
+      },
+      error: (err) => {
+        console.error('Failed to load review periods:', err);
+        this.isLoading = false;
+      }
+    });
+  }
+
+  formatDate(dateString: string): string {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  }
 
   toggleSidebar() {
     this.isSidebarCollapsed = !this.isSidebarCollapsed;
@@ -70,6 +148,10 @@ export class EvaluationPeriodsComponent {
 
   navigateToManagement() {
     this.router.navigate(['/hr-management']);
+  }
+
+  navigateToGoalsLibrary() {
+    this.router.navigate(['/goals-library']);
   }
 
   viewPeriodEvaluations(periodId: number) {

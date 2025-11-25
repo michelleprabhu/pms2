@@ -8,27 +8,23 @@
     
     <nav class="sidebar-nav">
       <div class="nav-section">
-        <div class="section-title" *ngIf="!isSidebarCollapsed">HOME</div>
+        <div class="section-title" *ngIf="!isSidebarCollapsed">Home</div>
         <div class="nav-item" (click)="navigateToDashboard()">
           <span class="nav-icon"><i class="fas fa-chart-line"></i></span>
           <span class="nav-text" *ngIf="!isSidebarCollapsed">Dashboard</span>
         </div>
-        <div class="nav-item active" (click)="navigateToSelfEvaluation()">
+        <div class="nav-item" (click)="navigateToScoreCards()">
           <span class="nav-icon"><i class="fas fa-clipboard-check"></i></span>
-          <span class="nav-text" *ngIf="!isSidebarCollapsed">Self Evaluation</span>
+          <span class="nav-text" *ngIf="!isSidebarCollapsed">Score Cards</span>
         </div>
-        <div class="nav-item" (click)="navigateToMyScoreCard()">
-          <span class="nav-icon"><i class="fas fa-clipboard-list"></i></span>
-          <span class="nav-text" *ngIf="!isSidebarCollapsed">My Score Card</span>
-        </div>
-        <div class="nav-item" (click)="navigateToRatings()">
+        <div class="nav-item" (click)="navigateToEvaluation()">
           <span class="nav-icon"><i class="fas fa-star"></i></span>
-          <span class="nav-text" *ngIf="!isSidebarCollapsed">Ratings</span>
+          <span class="nav-text" *ngIf="!isSidebarCollapsed">Evaluation</span>
         </div>
       </div>
-      
+
       <div class="nav-spacer"></div>
-      
+
       <div class="nav-item sign-out" (click)="signOut()">
         <span class="nav-icon"><i class="fas fa-sign-out-alt"></i></span>
         <span class="nav-text" *ngIf="!isSidebarCollapsed">Sign Out</span>
@@ -57,8 +53,9 @@
       <!-- Active Review Periods -->
       <div class="review-periods-section">
         <h2 class="section-heading">Active Review Periods</h2>
-        <div class="periods-grid">
-          <div class="period-card" *ngFor="let period of activeReviewPeriods" (click)="viewSelfEvaluationDetails(period.id)">
+        <div *ngIf="isLoading" class="loading-message">Loading review periods...</div>
+        <div class="periods-grid" *ngIf="!isLoading">
+          <div class="period-card" *ngFor="let period of activeReviewPeriods" (click)="viewSelfEvaluationDetails(period)">
             <div class="period-header">
               <h3 class="period-name">{{ period.name }}</h3>
               <span class="status-badge active">{{ period.status }}</span>
@@ -104,7 +101,7 @@
                 <td>{{ period.endDate }}</td>
                 <td><span class="status-badge completed">{{ period.status }}</span></td>
                 <td>
-                  <button class="btn-view" (click)="viewSelfEvaluationDetails(period.id)">
+                  <button class="btn-view" (click)="viewSelfEvaluationDetails(period); $event.stopPropagation()">
                     <i class="fas fa-eye"></i> View
                   </button>
                 </td>

@@ -5,7 +5,7 @@
       <img *ngIf="!isSidebarCollapsed" src="assets/logo.png" alt="iDUELA" class="logo" />
       <img *ngIf="isSidebarCollapsed" src="assets/logo.png" alt="iDUELA" class="logo-small" />
     </div>
-    
+
     <nav class="sidebar-nav">
       <div class="nav-section">
         <div class="section-title" *ngIf="!isSidebarCollapsed">Home</div>
@@ -22,9 +22,9 @@
           <span class="nav-text" *ngIf="!isSidebarCollapsed">Evaluation</span>
         </div>
       </div>
-      
+
       <div class="nav-spacer"></div>
-      
+
       <div class="nav-item sign-out" (click)="signOut()">
         <span class="nav-icon"><i class="fas fa-sign-out-alt"></i></span>
         <span class="nav-text" *ngIf="!isSidebarCollapsed">Sign Out</span>
@@ -49,42 +49,55 @@
     <!-- Page Content -->
     <div class="page-content">
       <button class="btn-back" (click)="navigateBackToPeriods()">
-        <i class="fas fa-arrow-left"></i> Back to Review Periods
+        <i class="fas fa-arrow-left"></i> Back to Evaluation
       </button>
 
       <div class="page-header">
         <h2>Team Member Evaluations</h2>
       </div>
 
-      <div class="table-section">
+      <div *ngIf="isLoading" class="loading-message">Loading evaluations...</div>
+
+      <div class="table-section" *ngIf="!isLoading">
         <div class="table-container">
           <table class="data-table">
-          <thead>
-            <tr>
-              <th>S.No</th>
-              <th>Employee Name</th>
-              <th>Review Period</th>
-              <th class="score-column">Emp Score</th>
-              <th class="score-column">Mgr Score</th>
-              <th class="score-column">HR Score</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let evaluation of evaluations; let i = index" class="clickable-row" (click)="viewEvaluationDetails(evaluation.id)">
-              <td>{{ i + 1 }}</td>
-              <td>{{ evaluation.employeeName }}</td>
-              <td>{{ evaluation.reviewPeriod }}</td>
-              <td class="score-cell emp-score">{{ evaluation.employeeScore || 'N/A' }}</td>
-              <td class="score-cell mgr-score">{{ evaluation.managerScore || 'N/A' }}</td>
-              <td class="score-cell hr-score">{{ evaluation.hrScore || 'N/A' }}</td>
-              <td><span class="status-badge" [ngClass]="getStatusClass(evaluation.status)">{{ evaluation.status }}</span></td>
-            </tr>
-          </tbody>
-        </table>
+            <thead>
+              <tr>
+                <th>S.No</th>
+                <th>Employee Name</th>
+                <th>Employee ID</th>
+                <th class="score-column">Emp Score</th>
+                <th class="score-column">Mgr Score</th>
+                <th class="score-column">HR Score</th>
+                <th>Status</th>
+                <th>Updated</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let evaluation of evaluations; let i = index" class="clickable-row">
+                <td>{{ i + 1 }}</td>
+                <td>{{ evaluation.employee_name || 'Unknown' }}</td>
+                <td>{{ evaluation.employee_id || 'N/A' }}</td>
+                <td class="score-cell emp-score">{{ evaluation.employee_overall_score || 'N/A' }}</td>
+                <td class="score-cell mgr-score">{{ evaluation.manager_overall_score || 'N/A' }}</td>
+                <td class="score-cell hr-score">{{ evaluation.hr_overall_score || 'N/A' }}</td>
+                <td><span class="status-badge" [ngClass]="getStatusClass(evaluation.status)">{{ evaluation.status
+                    }}</span></td>
+                <td>{{ evaluation.updated_at | date:'short' }}</td>
+                <td>
+                  <button class="btn-view-small" (click)="viewEvaluationDetails(evaluation.id); $event.stopPropagation()">
+                    <i class="fas fa-eye"></i> View
+                  </button>
+                </td>
+              </tr>
+              <tr *ngIf="evaluations.length === 0">
+                <td colspan="9" class="empty-message">No evaluations found</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
     </div>
   </div>
 </div>
-

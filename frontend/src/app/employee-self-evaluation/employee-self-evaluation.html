@@ -5,7 +5,7 @@
       <img *ngIf="!isSidebarCollapsed" src="assets/logo.png" alt="iDUELA" class="logo" />
       <img *ngIf="isSidebarCollapsed" src="assets/logo.png" alt="iDUELA" class="logo-small" />
     </div>
-    
+
     <nav class="sidebar-nav">
       <div class="nav-section">
         <div class="section-title" *ngIf="!isSidebarCollapsed">HOME</div>
@@ -26,9 +26,9 @@
           <span class="nav-text" *ngIf="!isSidebarCollapsed">Ratings</span>
         </div>
       </div>
-      
+
       <div class="nav-spacer"></div>
-      
+
       <div class="nav-item sign-out" (click)="signOut()">
         <span class="nav-icon"><i class="fas fa-sign-out-alt"></i></span>
         <span class="nav-text" *ngIf="!isSidebarCollapsed">Sign Out</span>
@@ -54,11 +54,14 @@
     <div class="page-content">
       <h1 class="page-title">Self Evaluation</h1>
 
+      <div *ngIf="isLoading" class="loading-message">Loading review periods...</div>
+
       <!-- Active Review Periods -->
-      <div class="review-periods-section">
+      <div class="review-periods-section" *ngIf="!isLoading">
         <h2 class="section-heading">Active Review Periods</h2>
         <div class="periods-grid">
-          <div class="period-card" *ngFor="let period of activeReviewPeriods" (click)="viewSelfEvaluationDetails(period.id)">
+          <div class="period-card" *ngFor="let period of activeReviewPeriods"
+            (click)="viewSelfEvaluationDetails(period)">
             <div class="period-header">
               <h3 class="period-name">{{ period.name }}</h3>
               <span class="status-badge active">{{ period.status }}</span>
@@ -78,11 +81,14 @@
             </div>
             <button class="btn-evaluate">Continue Evaluation <i class="fas fa-arrow-right"></i></button>
           </div>
+          <div *ngIf="activeReviewPeriods.length === 0" class="empty-message">
+            No active review periods
+          </div>
         </div>
       </div>
 
       <!-- Completed Review Periods -->
-      <div class="review-periods-section">
+      <div class="review-periods-section" *ngIf="!isLoading">
         <h2 class="section-heading">Completed Review Periods</h2>
         <div class="table-container">
           <table class="periods-table">
@@ -104,10 +110,13 @@
                 <td>{{ period.endDate }}</td>
                 <td><span class="status-badge completed">{{ period.status }}</span></td>
                 <td>
-                  <button class="btn-view" (click)="viewSelfEvaluationDetails(period.id)">
+                  <button class="btn-view" (click)="viewSelfEvaluationDetails(period); $event.stopPropagation()">
                     <i class="fas fa-eye"></i> View
                   </button>
                 </td>
+              </tr>
+              <tr *ngIf="completedReviewPeriods.length === 0">
+                <td colspan="6" class="empty-message">No completed review periods</td>
               </tr>
             </tbody>
           </table>
@@ -116,4 +125,3 @@
     </div>
   </div>
 </div>
-

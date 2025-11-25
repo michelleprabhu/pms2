@@ -5,7 +5,7 @@
       <img *ngIf="!isSidebarCollapsed" src="assets/logo.png" alt="iDUELA" class="logo" />
       <img *ngIf="isSidebarCollapsed" src="assets/logo.png" alt="iDUELA" class="logo-small" />
     </div>
-    
+
     <nav class="sidebar-nav">
       <div class="nav-section">
         <div class="section-title" *ngIf="!isSidebarCollapsed">Home</div>
@@ -13,15 +13,15 @@
           <span class="nav-icon"><i class="fas fa-chart-line"></i></span>
           <span class="nav-text" *ngIf="!isSidebarCollapsed">Dashboard</span>
         </div>
-        <div class="nav-item" *ngIf="permissionService.hasPermission('view_planning_page')" (click)="navigateToPlanning()">
+        <div class="nav-item" (click)="navigateToPlanning()">
           <span class="nav-icon"><i class="fas fa-tasks"></i></span>
           <span class="nav-text" *ngIf="!isSidebarCollapsed">Planning</span>
         </div>
-        <div class="nav-item" *ngIf="permissionService.hasPermission('view_scorecards_page')" (click)="navigateToScoreCards()">
+        <div class="nav-item" (click)="navigateToScoreCards()">
           <span class="nav-icon"><i class="fas fa-clipboard-check"></i></span>
           <span class="nav-text" *ngIf="!isSidebarCollapsed">Score Cards</span>
         </div>
-        <div class="nav-item active" *ngIf="permissionService.hasPermission('view_evaluation_page')" (click)="navigateToEvaluation()">
+        <div class="nav-item active" (click)="navigateToEvaluation()">
           <span class="nav-icon"><i class="fas fa-star"></i></span>
           <span class="nav-text" *ngIf="!isSidebarCollapsed">Evaluation</span>
         </div>
@@ -29,7 +29,7 @@
 
       <div class="nav-section">
         <div class="section-title" *ngIf="!isSidebarCollapsed">Analytics</div>
-        <div class="nav-item" *ngIf="permissionService.hasPermission('view_hr_reports_page')" (click)="navigateToReports()">
+        <div class="nav-item" (click)="navigateToReports()">
           <span class="nav-icon"><i class="fas fa-chart-bar"></i></span>
           <span class="nav-text" *ngIf="!isSidebarCollapsed">Reports</span>
         </div>
@@ -37,18 +37,22 @@
 
       <div class="nav-section">
         <div class="section-title" *ngIf="!isSidebarCollapsed">Settings</div>
-        <div class="nav-item" *ngIf="permissionService.hasPermission('view_hr_management_page')" (click)="navigateToManagement()">
+        <div class="nav-item" (click)="navigateToManagement()">
           <span class="nav-icon"><i class="fas fa-cogs"></i></span>
           <span class="nav-text" *ngIf="!isSidebarCollapsed">Management</span>
         </div>
-        <div class="nav-item" *ngIf="permissionService.hasAnyPermission(['create_review_period', 'edit_review_period', 'view_evaluation_page'])" (click)="navigateToReviewPeriods()">
+        <div class="nav-item" (click)="navigateToReviewPeriods()">
           <span class="nav-icon"><i class="fas fa-calendar-alt"></i></span>
           <span class="nav-text" *ngIf="!isSidebarCollapsed">Review Periods</span>
         </div>
+        <div class="nav-item" (click)="navigateToGoalsLibrary()">
+          <span class="nav-icon"><i class="fas fa-bullseye"></i></span>
+          <span class="nav-text" *ngIf="!isSidebarCollapsed">Goals Library</span>
+        </div>
       </div>
-      
+
       <div class="nav-spacer"></div>
-      
+
       <div class="nav-item sign-out" (click)="signOut()">
         <span class="nav-icon"><i class="fas fa-sign-out-alt"></i></span>
         <span class="nav-text" *ngIf="!isSidebarCollapsed">Sign Out</span>
@@ -77,8 +81,10 @@
       <!-- Active Review Periods -->
       <div class="review-periods-section">
         <h2 class="section-heading">Active Review Periods</h2>
-        <div class="periods-grid">
-          <div class="period-card" *ngFor="let period of activeReviewPeriods" (click)="viewPeriodEvaluations(period.id)">
+        <div *ngIf="isLoading" class="loading-message">Loading review periods...</div>
+        <div class="periods-grid" *ngIf="!isLoading">
+          <div class="period-card" *ngFor="let period of activeReviewPeriods"
+            (click)="viewPeriodEvaluations(period.id)">
             <div class="period-header">
               <h3 class="period-name">{{ period.name }}</h3>
               <span class="status-badge active">{{ period.status }}</span>
@@ -121,7 +127,8 @@
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let period of completedReviewPeriods; let i = index" class="clickable-row" (click)="viewPeriodEvaluations(period.id)">
+              <tr *ngFor="let period of completedReviewPeriods; let i = index" class="clickable-row"
+                (click)="viewPeriodEvaluations(period.id)">
                 <td>{{ i + 1 }}</td>
                 <td class="period-name">{{ period.name }}</td>
                 <td>{{ period.startDate }}</td>
@@ -141,4 +148,3 @@
     </div>
   </div>
 </div>
-

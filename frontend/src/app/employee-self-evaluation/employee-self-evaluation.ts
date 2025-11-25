@@ -1,14 +1,36 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { EvaluationService } from '../../services/evaluation.service';
 
-interface ReviewPeriod {
+interface ScoreCard {
+  id: number;
+  employee_id: number;
+  review_period_id: number;
+  status: string;
+  review_period?: {
+    id: number;
+    period_name: string;
+    start_date: string;
+    end_date: string;
+    status: string;
+  };
+  evaluation?: {
+    id: number;
+    status: string;
+    employee_overall_score: number | null;
+  };
+}
+
+interface ReviewPeriodGroup {
   id: number;
   name: string;
   startDate: string;
   endDate: string;
   status: string;
   progress: number;
+  scoreCardId: number;
 }
 
 @Component({
@@ -17,22 +39,142 @@ interface ReviewPeriod {
   templateUrl: './employee-self-evaluation.html',
   styleUrl: './employee-self-evaluation.css',
 })
-export class EmployeeSelfEvaluationComponent {
+export class EmployeeSelfEvaluationComponent implements OnInit {
   isSidebarCollapsed = false;
-  employeeName = 'Sarah Johnson';
+  employeeName = '';
+  isLoading = false;
+  private apiUrl = 'http://localhost:5003/api';
 
-  activeReviewPeriods: ReviewPeriod[] = [
-    { id: 1, name: 'Q1 2025', startDate: 'Jan 1, 2025', endDate: 'Mar 31, 2025', status: 'Active', progress: 60 }
-  ];
+  activeReviewPeriods: ReviewPeriodGroup[] = [];
+  completedReviewPeriods: ReviewPeriodGroup[] = [];
 
-  completedReviewPeriods: ReviewPeriod[] = [
-    { id: 3, name: 'Q3 2024', startDate: 'Jul 1, 2024', endDate: 'Sep 30, 2024', status: 'Completed', progress: 100 },
-    { id: 4, name: 'Q2 2024', startDate: 'Apr 1, 2024', endDate: 'Jun 30, 2024', status: 'Completed', progress: 100 },
-    { id: 5, name: 'Q1 2024', startDate: 'Jan 1, 2024', endDate: 'Mar 31, 2024', status: 'Completed', progress: 100 },
-    { id: 6, name: 'Annual 2023', startDate: 'Jan 1, 2023', endDate: 'Dec 31, 2023', status: 'Completed', progress: 100 }
-  ];
+  constructor(
+    private router: Router,
+    private http: HttpClient,
+    private evaluationService: EvaluationService
+  ) { }
 
-  constructor(private router: Router) {}
+  ngOnInit() {
+    this.loadScoreCards();
+  }
+
+  loadScoreCards() {
+    this.isLoading = true;
+    const token = localStorage.getItem('token');
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`
+    });
+
+    // Fetch both score cards and evaluations
+    this.http.get<any>(`${this.apiUrl}/score-cards/employee/my-score-cards`, { headers }).subscribe({
+      next: (response: any) => {
+        // Extract score_cards array from response
+        const scoreCards = response.score_cards || [];
+        
+        // Fetch evaluations to get status for progress calculation
+        this.evaluationService.getMyEvaluations().subscribe({
+          next: (evaluations: any[]) => {
+            // Create a map of score_card_id -> evaluation
+            const evaluationMap = new Map<number, any>();
+            evaluations.forEach((evaluationItem: any) => {
+              evaluationMap.set(evaluationItem.score_card_id, evaluationItem);
+            });
+            
+            // Group score cards by review periods
+            const active: ReviewPeriodGroup[] = [];
+            const completed: ReviewPeriodGroup[] = [];
+
+            scoreCards.forEach((sc: any) => {
+              if (sc.review_period) {
+                const evaluation = evaluationMap.get(sc.id);
+                const reviewPeriod: ReviewPeriodGroup = {
+                  id: sc.review_period.id,
+                  name: sc.review_period.period_name,
+                  startDate: this.formatDate(sc.review_period.start_date),
+                  endDate: this.formatDate(sc.review_period.end_date),
+                  status: sc.review_period.status === 'Open' ? 'Active' : 'Completed',
+                  progress: this.calculateProgress(evaluation),
+                  scoreCardId: sc.id
+                };
+
+                if (sc.review_period.status === 'Open') {
+                  active.push(reviewPeriod);
+                } else {
+                  completed.push(reviewPeriod);
+                }
+              }
+            });
+
+            this.activeReviewPeriods = active;
+            this.completedReviewPeriods = completed;
+            this.isLoading = false;
+          },
+          error: (err) => {
+            console.error('Failed to load evaluations:', err);
+            // Still show score cards even if evaluations fail
+            this.processScoreCards(scoreCards, []);
+            this.isLoading = false;
+          }
+        });
+      },
+      error: (err) => {
+        console.error('Failed to load score cards:', err);
+        this.isLoading = false;
+      }
+    });
+  }
+
+  processScoreCards(scoreCards: any[], evaluations: any[]) {
+    const evaluationMap = new Map<number, any>();
+    evaluations.forEach((evaluationItem: any) => {
+      evaluationMap.set(evaluationItem.score_card_id, evaluationItem);
+    });
+    
+    const active: ReviewPeriodGroup[] = [];
+    const completed: ReviewPeriodGroup[] = [];
+
+    scoreCards.forEach((sc: any) => {
+      if (sc.review_period) {
+        const evaluation = evaluationMap.get(sc.id);
+        const reviewPeriod: ReviewPeriodGroup = {
+          id: sc.review_period.id,
+          name: sc.review_period.period_name,
+          startDate: this.formatDate(sc.review_period.start_date),
+          endDate: this.formatDate(sc.review_period.end_date),
+          status: sc.review_period.status === 'Open' ? 'Active' : 'Completed',
+          progress: this.calculateProgress(evaluation),
+          scoreCardId: sc.id
+        };
+
+        if (sc.review_period.status === 'Open') {
+          active.push(reviewPeriod);
+        } else {
+          completed.push(reviewPeriod);
+        }
+      }
+    });
+
+    this.activeReviewPeriods = active;
+    this.completedReviewPeriods = completed;
+  }
+
+  calculateProgress(evaluation: any): number {
+    // Calculate progress based on evaluation status
+    if (evaluation) {
+      const status = evaluation.status;
+      if (status === 'Completed') return 100;
+      if (status === 'Pending HR Review') return 90;
+      if (status === 'Pending Manager Evaluation') return 70;
+      if (status === 'Self Evaluation') return 60;
+    }
+    return 0;
+  }
+
+  formatDate(dateString: string): string {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  }
 
   toggleSidebar() {
     this.isSidebarCollapsed = !this.isSidebarCollapsed;
@@ -54,8 +196,8 @@ export class EmployeeSelfEvaluationComponent {
     this.router.navigate(['/employee-ratings']);
   }
 
-  viewSelfEvaluationDetails(reviewPeriodId: number) {
-    this.router.navigate(['/employee-self-evaluation-details'], { queryParams: { id: reviewPeriodId } });
+  viewSelfEvaluationDetails(period: ReviewPeriodGroup) {
+    this.router.navigate(['/employee-self-evaluation-details'], { queryParams: { id: period.scoreCardId } });
   }
 
   signOut() {

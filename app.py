@@ -38,7 +38,7 @@ def create_app():
         from models.goal import Goal
         from models.competency import Competency
         from models.score_card import ScoreCard
-        from models.evaluation import Evaluation
+        from models.evaluation import Evaluation, GoalRating, CompetencyRating, ValueRating
         from models.notification import Notification
         from models.master import Master
         from models.eligibility_profile import EligibilityProfile
@@ -98,7 +98,12 @@ def register_routes(app):
     from services.goal_service import create_goal, get_user_goals
     from services.competency_service import create_competency, get_user_competencies
     from services.score_card_service import create_score_card, get_user_score_cards
-    from services.evaluation_service import create_evaluation, get_user_evaluations
+    from services.evaluation_service import (
+        initialize_evaluation, get_evaluation, 
+        update_goal_rating, update_competency_rating, update_value_rating,
+        submit_evaluation, get_employee_evaluations, get_manager_evaluations, get_all_evaluations
+    )
+
     from services.notification_service import create_notification, get_unread_notifications, mark_notification_as_read
     from services.review_period_service import (
         create_review_period, get_all_review_periods, get_review_period_by_id,
@@ -262,24 +267,109 @@ def register_routes(app):
         return jsonify([card.to_dict() for card in score_cards])
 
     # Evaluation Routes
-    @app.route('/api/evaluations', methods=['POST'])
+    @app.route('/api/my-evaluations', methods=['GET'])
     @authenticate_token
-    def create_evaluation_route():
-        data = request.get_json()
-        evaluation = create_evaluation(
-            data['document_id'], 
-            data['evaluator_id'], 
-            data['type'], 
-            data['comments'], 
-            data['rating']
-        )
+    def get_my_evaluations_route():
+        user = request.user
+        if not user.get('employee_id'):
+            return jsonify({'error': 'User is not an employee'}), 400
+        evaluations = get_employee_evaluations(user['employee_id'])
+        return jsonify(evaluations)
+
+    @app.route('/api/manager/evaluations', methods=['GET'])
+    @authenticate_token
+    @role_required('Manager')
+    @permission_required('view_evaluations')
+    def get_manager_evaluations_route():
+        user = request.user
+        employee_id = user.get('employee_id')
+        if not employee_id:
+            return jsonify({'error': 'User is not an employee'}), 400
+        
+        try:
+            evaluations = get_manager_evaluations(employee_id)
+            return jsonify(evaluations), 200
+        except Exception as e:
+            print(f"Error in get_manager_evaluations_route: {e}")
+            import traceback
+            traceback.print_exc()
+            return jsonify({'error': 'Failed to load evaluations', 'details': str(e)}), 500
+
+    @app.route('/api/evaluations', methods=['GET'])
+    @authenticate_token
+    @role_required('HR Admin')  # Use role_required for better role matching
+    @permission_required('view_evaluations')  # Also check permission
+    def get_all_evaluations_route():
+        period_id = request.args.get('period_id')
+        evaluations = get_all_evaluations(period_id)
+        return jsonify(evaluations)
+
+    @app.route('/api/score-cards/<int:score_card_id>/initialize-evaluation', methods=['POST'])
+    @authenticate_token
+    def initialize_evaluation_route(score_card_id):
+        evaluation, error = initialize_evaluation(score_card_id)
+        if error:
+            return jsonify({'error': error}), 400
         return jsonify(evaluation.to_dict()), 201
 
-    @app.route('/api/users/<user_id>/evaluations', methods=['GET'])
+    @app.route('/api/evaluations/<int:evaluation_id>', methods=['GET'])
     @authenticate_token
-    def get_user_evaluations_route(user_id):
-        evaluations = get_user_evaluations(user_id)
-        return jsonify([eval.to_dict() for eval in evaluations])
+    def get_evaluation_route(evaluation_id):
+        data = get_evaluation(evaluation_id)
+        if not data:
+            return jsonify({'error': 'Evaluation not found'}), 404
+        return jsonify(data)
+
+    @app.route('/api/evaluations/<int:evaluation_id>/goals/<int:goal_id>/rate', methods=['POST'])
+    @authenticate_token
+    def rate_goal_route(evaluation_id, goal_id):
+        data = request.get_json()
+        user = request.user
+        role = user.get('role') or user.get('role_name')
+        if role == 'HR Admin': role = 'HR'
+        
+        rating, error = update_goal_rating(evaluation_id, goal_id, data, role)
+        if error:
+            return jsonify({'error': error}), 400
+        return jsonify(rating.to_dict())
+
+    @app.route('/api/evaluations/<int:evaluation_id>/competencies/<int:comp_id>/rate', methods=['POST'])
+    @authenticate_token
+    def rate_competency_route(evaluation_id, comp_id):
+        data = request.get_json()
+        user = request.user
+        role = user.get('role') or user.get('role_name')
+        if role == 'HR Admin': role = 'HR'
+        
+        rating, error = update_competency_rating(evaluation_id, comp_id, data, role)
+        if error:
+            return jsonify({'error': error}), 400
+        return jsonify(rating.to_dict())
+
+    @app.route('/api/evaluations/<int:evaluation_id>/values/<int:val_id>/rate', methods=['POST'])
+    @authenticate_token
+    def rate_value_route(evaluation_id, val_id):
+        data = request.get_json()
+        user = request.user
+        role = user.get('role') or user.get('role_name')
+        if role == 'HR Admin': role = 'HR'
+        
+        rating, error = update_value_rating(evaluation_id, val_id, data, role)
+        if error:
+            return jsonify({'error': error}), 400
+        return jsonify(rating.to_dict())
+
+    @app.route('/api/evaluations/<int:evaluation_id>/submit', methods=['POST'])
+    @authenticate_token
+    def submit_evaluation_route(evaluation_id):
+        user = request.user
+        role = user.get('role') or user.get('role_name')
+        if role == 'HR Admin': role = 'HR'
+        
+        evaluation, error = submit_evaluation(evaluation_id, role)
+        if error:
+            return jsonify({'error': error}), 400
+        return jsonify(evaluation.to_dict())
 
     # Notification Routes
     @app.route('/api/notifications', methods=['POST'])
@@ -935,7 +1025,8 @@ def register_routes(app):
         
         # Check if user has permission to view all employees
         from services.permission_service import user_has_permission
-        if user_has_permission(request.user.get('id'), 'view_all_employees'):
+        user_id = request.user.get('user_id') or request.user.get('id')
+        if user_id and user_has_permission(user_id, 'view_all_employees'):
             return jsonify(employee.to_dict()), 200
         
         # Check if user is a manager viewing their team member
@@ -1519,10 +1610,8 @@ def register_routes(app):
 
     @app.route('/api/score-cards/employee/my-score-cards', methods=['GET'])
     @authenticate_token
-    @role_required('Employee')
-    @permission_required('view_employee_scorecards')
     def get_employee_my_score_cards():
-        """Get score cards for the logged-in employee"""
+        """Get score cards for the logged-in employee or manager (for self-evaluation)"""
         from models.user import User
         
         # Get current user's employee_id
@@ -1531,6 +1620,20 @@ def register_routes(app):
         
         if not current_user or not current_user.employee_id:
             return jsonify({'error': 'Employee record not found'}), 404
+        
+        # Check if user is Employee or Manager (Managers can view their own score cards for self-evaluation)
+        user_role = request.user.get('role')
+        if user_role == 'Employee':
+            # Check permission for employees
+            from services.permission_service import user_has_permission
+            user_id = request.user.get('user_id') or request.user.get('id')
+            if not user_has_permission(user_id, 'view_employee_scorecards'):
+                return jsonify({'error': 'Insufficient permissions'}), 403
+        elif user_role == 'Manager':
+            # Managers can view their own score cards for self-evaluation
+            pass
+        else:
+            return jsonify({'error': 'Access denied'}), 403
         
         employee_id = current_user.employee_id
         

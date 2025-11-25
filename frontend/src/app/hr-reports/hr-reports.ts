@@ -34,11 +34,11 @@ interface DepartmentRating {
 })
 export class HrReportsComponent {
   isSidebarCollapsed = false;
-  
+
   // Filters
   selectedDepartment = 'All Departments';
   selectedPeriod = 'Q1 2025';
-  
+
   departments = ['All Departments', 'Sales', 'IT', 'HR', 'Operations', 'Finance'];
   periods = ['Q1 2025', 'Q4 2024', 'Q3 2024', 'Q2 2024'];
 
@@ -79,7 +79,7 @@ export class HrReportsComponent {
     { department: 'Finance', totalEmployees: 8, completed: 7, pending: 1, selfEvalDone: 7, managerEvalDone: 7 }
   ];
 
-  constructor(private router: Router) {}
+  constructor(private router: Router) { }
 
   toggleSidebar() {
     this.isSidebarCollapsed = !this.isSidebarCollapsed;
@@ -111,6 +111,10 @@ export class HrReportsComponent {
 
   navigateToReviewPeriod() {
     this.router.navigate(['/review-period']);
+  }
+
+  navigateToGoalsLibrary() {
+    this.router.navigate(['/goals-library']);
   }
 
   getBarWidth(rating: number): string {

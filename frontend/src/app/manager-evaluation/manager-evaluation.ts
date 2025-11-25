@@ -1,6 +1,21 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
+import { EvaluationService } from '../../services/evaluation.service';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
+
+interface Evaluation {
+  id: number;
+  score_card_id: number;
+  status: string;
+  employee_overall_score: number | null;
+  manager_overall_score: number | null;
+  hr_overall_score: number | null;
+  created_at: string;
+  updated_at: string;
+  employee_name?: string;
+  employee_id?: string;
+}
 
 @Component({
   selector: 'app-manager-evaluation',
@@ -9,16 +24,73 @@ import { Router } from '@angular/router';
   templateUrl: './manager-evaluation.html',
   styleUrls: ['./manager-evaluation.css']
 })
-export class ManagerEvaluationComponent {
+export class ManagerEvaluationComponent implements OnInit {
   isSidebarCollapsed = false;
+  isLoading = false;
+  evaluations: Evaluation[] = [];
+  periodId: number | null = null;
+  private apiUrl = 'http://localhost:5003/api';
 
-  evaluations = [
-    { id: 1, employeeName: 'Sarah Johnson', reviewPeriod: 'Q1 2025', employeeScore: 4.2, managerScore: 4.0, hrScore: null, status: 'Pending HR Evaluation' },
-    { id: 2, employeeName: 'Michael Chen', reviewPeriod: 'Q1 2025', employeeScore: 4.5, managerScore: null, hrScore: null, status: 'Pending Manager Evaluation' },
-    { id: 3, employeeName: 'Emily Rodriguez', reviewPeriod: 'Q1 2025', employeeScore: null, managerScore: null, hrScore: null, status: 'Evaluation Started' }
-  ];
+  constructor(
+    private router: Router,
+    private route: ActivatedRoute,
+    private evaluationService: EvaluationService,
+    private http: HttpClient
+  ) { }
 
-  constructor(private router: Router) {}
+  ngOnInit() {
+    this.route.queryParams.subscribe(params => {
+      this.periodId = params['periodId'] ? +params['periodId'] : null;
+      this.loadEvaluations();
+    });
+  }
+
+  loadEvaluations() {
+    this.isLoading = true;
+    const token = localStorage.getItem('token');
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`
+    });
+
+    // Fetch team score cards to get employee info and filter by period
+    const periodParam = this.periodId ? `?review_period_id=${this.periodId}` : '';
+    this.http.get<any>(`${this.apiUrl}/score-cards/manager/my-team${periodParam}`, { headers }).subscribe({
+      next: (response: any) => {
+        const scoreCards = response.score_cards || [];
+        const scoreCardIds = scoreCards.map((sc: any) => sc.id);
+        
+        // Now fetch evaluations for these score cards
+        this.evaluationService.getManagerEvaluations().subscribe({
+          next: (evaluations: any[]) => {
+            // Filter evaluations by period (matching score_card_ids) and add employee info
+            const filteredEvaluations: Evaluation[] = [];
+            
+            evaluations.forEach((evaluationItem: any) => {
+              if (scoreCardIds.includes(evaluationItem.score_card_id)) {
+                const scoreCard = scoreCards.find((sc: any) => sc.id === evaluationItem.score_card_id);
+                filteredEvaluations.push({
+                  ...evaluationItem,
+                  employee_name: scoreCard?.employee?.full_name || 'Unknown',
+                  employee_id: scoreCard?.employee?.employee_id || ''
+                });
+              }
+            });
+            
+            this.evaluations = filteredEvaluations;
+            this.isLoading = false;
+          },
+          error: (err) => {
+            console.error('Failed to load evaluations:', err);
+            this.isLoading = false;
+          }
+        });
+      },
+      error: (err) => {
+        console.error('Failed to load score cards:', err);
+        this.isLoading = false;
+      }
+    });
+  }
 
   toggleSidebar() {
     this.isSidebarCollapsed = !this.isSidebarCollapsed;
@@ -46,15 +118,13 @@ export class ManagerEvaluationComponent {
 
   getStatusClass(status: string): string {
     switch (status) {
-      case 'Evaluation Started':
+      case 'Self Evaluation':
         return 'status-evaluation-started';
       case 'Pending Manager Evaluation':
         return 'status-pending-manager';
-      case 'Pending HR Evaluation':
+      case 'Pending HR Review':
         return 'status-pending-hr';
-      case 'Pending Employee Acceptance':
-        return 'status-pending-acceptance';
-      case 'Evaluation Complete':
+      case 'Completed':
         return 'status-evaluation-complete';
       default:
         return '';

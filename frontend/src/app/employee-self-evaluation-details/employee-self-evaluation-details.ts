@@ -2,9 +2,11 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { EvaluationService } from '../../services/evaluation.service';
 
 interface Goal {
-  id: number;
+  id: number; // This is goal_id
+  ratingId?: number; // This is the rating record id
   name: string;
   type: string;
   weight: number;
@@ -13,7 +15,8 @@ interface Goal {
 }
 
 interface Competency {
-  id: number;
+  id: number; // This is competency_id
+  ratingId?: number;
   name: string;
   description: string;
   minProficiency: string;
@@ -23,7 +26,8 @@ interface Competency {
 }
 
 interface Value {
-  id: number;
+  id: number; // This is value_id
+  ratingId?: number;
   name: string;
   employeeComments: string;
   employeeRating: number | null;
@@ -39,94 +43,99 @@ interface Value {
 export class EmployeeSelfEvaluationDetailsComponent implements OnInit {
   isSidebarCollapsed = false;
   activeTab: string = 'goals';
-  employeeName = 'Sarah Johnson';
-  reviewPeriodId: number = 1;
+  employeeName = '';
+  scoreCardId: number = 0;
+  evaluationId: number = 0;
+  isLoading = false;
 
   reviewPeriodInfo = {
-    name: 'Q1 2025',
-    startDate: 'Jan 1, 2025',
-    endDate: 'Mar 31, 2025',
-    status: 'Active'
+    name: '',
+    startDate: '',
+    endDate: '',
+    status: ''
   };
 
-  goals: Goal[] = [
-    { id: 1, name: 'Complete Q4 Sales Target', type: 'Personal Goal', weight: 30, employeeComments: '', employeeRating: null },
-    { id: 2, name: 'Develop New Client Relationships', type: 'Personal Goal', weight: 25, employeeComments: '', employeeRating: null },
-    { id: 3, name: 'Improve Team Collaboration', type: 'Development Goal', weight: 20, employeeComments: '', employeeRating: null },
-    { id: 4, name: 'Complete Product Training', type: 'Development Goal', weight: 15, employeeComments: '', employeeRating: null },
-    { id: 5, name: 'Reduce Customer Complaints', type: 'Personal Goal', weight: 10, employeeComments: '', employeeRating: null }
-  ];
+  goals: Goal[] = [];
+  competencies: Competency[] = [];
+  values: Value[] = [];
 
-  competencies: Competency[] = [
-    { id: 1, name: 'Communication', description: 'Effective verbal and written communication', minProficiency: 'Basic', maxProficiency: 'Expert', employeeComments: '', employeeRating: null },
-    { id: 2, name: 'Leadership', description: 'Ability to guide and motivate team members', minProficiency: 'Intermediate', maxProficiency: 'Expert', employeeComments: '', employeeRating: null },
-    { id: 3, name: 'Problem Solving', description: 'Analytical thinking and solution development', minProficiency: 'Basic', maxProficiency: 'Advanced', employeeComments: '', employeeRating: null },
-    { id: 4, name: 'Technical Skills', description: 'Proficiency in relevant tools and technologies', minProficiency: 'Intermediate', maxProficiency: 'Expert', employeeComments: '', employeeRating: null }
-  ];
-
-  values: Value[] = [
-    { id: 1, name: 'Integrity', employeeComments: '', employeeRating: null },
-    { id: 2, name: 'Innovation', employeeComments: '', employeeRating: null },
-    { id: 3, name: 'Customer Focus', employeeComments: '', employeeRating: null },
-    { id: 4, name: 'Accountability', employeeComments: '', employeeRating: null }
-  ];
-
-  constructor(private router: Router, private route: ActivatedRoute) {}
+  constructor(
+    private router: Router,
+    private route: ActivatedRoute,
+    private evaluationService: EvaluationService
+  ) { }
 
   ngOnInit() {
     this.route.queryParams.subscribe(params => {
-      this.reviewPeriodId = +params['id'] || 1;
-      
-      // Check if this is a completed review period and pre-fill data
-      if (this.reviewPeriodId > 2) { // IDs > 2 are completed periods
-        this.reviewPeriodInfo.status = 'Completed';
-        this.preFillCompletedData();
+      if (params['id']) {
+        this.scoreCardId = +params['id'];
+        this.initializeEvaluation();
       }
     });
   }
 
-  preFillCompletedData() {
-    // Pre-fill goals
-    this.goals = [
-      { id: 1, name: 'Complete Q4 Sales Target', type: 'Personal Goal', weight: 30, 
-        employeeComments: 'Achieved 95% of target. Market conditions were challenging.', employeeRating: 4 },
-      { id: 2, name: 'Develop New Client Relationships', type: 'Personal Goal', weight: 25,
-        employeeComments: 'Successfully onboarded 5 new clients this quarter.', employeeRating: 5 },
-      { id: 3, name: 'Improve Team Collaboration', type: 'Development Goal', weight: 20,
-        employeeComments: 'Led 3 cross-functional projects successfully.', employeeRating: 4.5 },
-      { id: 4, name: 'Complete Product Training', type: 'Development Goal', weight: 15,
-        employeeComments: 'Completed all required training modules ahead of schedule.', employeeRating: 5 },
-      { id: 5, name: 'Reduce Customer Complaints', type: 'Personal Goal', weight: 10,
-        employeeComments: 'Reduced complaints by 30% through better service protocols.', employeeRating: 4 }
-    ];
+  initializeEvaluation() {
+    this.isLoading = true;
+    this.evaluationService.initializeEvaluation(this.scoreCardId).subscribe({
+      next: (response: any) => {
+        this.evaluationId = response.id;
+        this.loadEvaluationData();
+      },
+      error: (err) => {
+        console.error('Failed to initialize evaluation:', err);
+        this.isLoading = false;
+        alert('Error initializing evaluation');
+      }
+    });
+  }
 
-    // Pre-fill competencies
-    this.competencies = [
-      { id: 1, name: 'Communication', description: 'Effective verbal and written communication', 
-        minProficiency: 'Basic', maxProficiency: 'Expert',
-        employeeComments: 'Improved presentation skills through workshops.', employeeRating: 4 },
-      { id: 2, name: 'Leadership', description: 'Ability to guide and motivate team members',
-        minProficiency: 'Intermediate', maxProficiency: 'Expert',
-        employeeComments: 'Led team through challenging project deadlines.', employeeRating: 4.5 },
-      { id: 3, name: 'Problem Solving', description: 'Analytical thinking and solution development',
-        minProficiency: 'Basic', maxProficiency: 'Advanced',
-        employeeComments: 'Resolved multiple complex client issues independently.', employeeRating: 5 },
-      { id: 4, name: 'Technical Skills', description: 'Proficiency in relevant tools and technologies',
-        minProficiency: 'Intermediate', maxProficiency: 'Expert',
-        employeeComments: 'Learned new CRM system and trained others.', employeeRating: 4 }
-    ];
+  loadEvaluationData() {
+    this.evaluationService.getEvaluation(this.evaluationId).subscribe({
+      next: (data: any) => {
+        this.mapData(data);
+        this.isLoading = false;
+      },
+      error: (err) => {
+        console.error('Failed to load evaluation data:', err);
+        this.isLoading = false;
+      }
+    });
+  }
 
-    // Pre-fill values
-    this.values = [
-      { id: 1, name: 'Integrity',
-        employeeComments: 'Maintained ethical standards in all client interactions.', employeeRating: 5 },
-      { id: 2, name: 'Innovation',
-        employeeComments: 'Proposed new process improvements adopted by team.', employeeRating: 4 },
-      { id: 3, name: 'Customer Focus',
-        employeeComments: 'Always prioritizes customer needs and satisfaction.', employeeRating: 4.5 },
-      { id: 4, name: 'Accountability',
-        employeeComments: 'Takes ownership of responsibilities and outcomes.', employeeRating: 4 }
-    ];
+  mapData(data: any) {
+    this.reviewPeriodInfo.status = data.evaluation.status;
+
+    // Map Goals
+    this.goals = data.goals.map((g: any) => ({
+      id: g.goal_id,
+      ratingId: g.id,
+      name: g.goal_name,
+      type: 'Goal', // Backend doesn't send type yet, defaulting
+      weight: g.weight,
+      employeeComments: g.employee_comments || '',
+      employeeRating: g.employee_rating
+    }));
+
+    // Map Competencies
+    this.competencies = data.competencies.map((c: any) => ({
+      id: c.competency_id,
+      ratingId: c.id,
+      name: c.competency_name,
+      description: '', // Backend rating doesn't include description, might need to fetch or include in to_dict
+      minProficiency: '',
+      maxProficiency: '',
+      employeeComments: c.employee_comments || '',
+      employeeRating: c.employee_rating
+    }));
+
+    // Map Values
+    this.values = data.values.map((v: any) => ({
+      id: v.value_id,
+      ratingId: v.id,
+      name: v.value_name,
+      employeeComments: v.employee_comments || '',
+      employeeRating: v.employee_rating
+    }));
   }
 
   toggleSidebar() {
@@ -138,18 +147,19 @@ export class EmployeeSelfEvaluationDetailsComponent implements OnInit {
   }
 
   getGoalsByType(type: string): Goal[] {
-    return this.goals.filter(goal => goal.type === type);
+    // Since we don't distinguish types yet, return all for now or filter if we add type
+    return this.goals;
   }
 
   getWeightedAverageRating(): string {
     const weightedSum = this.goals
       .filter(goal => goal.employeeRating !== null)
       .reduce((sum, goal) => sum + (goal.employeeRating! * goal.weight), 0);
-    
+
     const totalWeight = this.goals
       .filter(goal => goal.employeeRating !== null)
       .reduce((sum, goal) => sum + goal.weight, 0);
-    
+
     if (totalWeight === 0) return 'N/A';
     return (weightedSum / totalWeight).toFixed(2);
   }
@@ -161,14 +171,49 @@ export class EmployeeSelfEvaluationDetailsComponent implements OnInit {
     return (totalRating / ratedItems.length).toFixed(2);
   }
 
-  saveSelfEvaluation() {
-    console.log('Saving self evaluation:', {
-      reviewPeriodId: this.reviewPeriodId,
-      goals: this.goals,
-      competencies: this.competencies,
-      values: this.values
-    });
-    alert('Self evaluation saved successfully!');
+  async saveSelfEvaluation() {
+    if (!this.evaluationId) return;
+
+    try {
+      // Save Goals
+      for (const goal of this.goals) {
+        if (goal.employeeRating !== null || goal.employeeComments) {
+          await this.evaluationService.rateGoal(this.evaluationId, goal.id, {
+            rating: goal.employeeRating || undefined,
+            comments: goal.employeeComments
+          }).toPromise();
+        }
+      }
+
+      // Save Competencies
+      for (const comp of this.competencies) {
+        if (comp.employeeRating !== null || comp.employeeComments) {
+          await this.evaluationService.rateCompetency(this.evaluationId, comp.id, {
+            rating: comp.employeeRating || undefined,
+            comments: comp.employeeComments
+          }).toPromise();
+        }
+      }
+
+      // Save Values
+      for (const val of this.values) {
+        if (val.employeeRating !== null || val.employeeComments) {
+          await this.evaluationService.rateValue(this.evaluationId, val.id, {
+            rating: val.employeeRating || undefined,
+            comments: val.employeeComments
+          }).toPromise();
+        }
+      }
+
+      // Submit
+      await this.evaluationService.submitEvaluation(this.evaluationId).toPromise();
+
+      alert('Self evaluation saved and submitted successfully!');
+      this.loadEvaluationData(); // Refresh data
+    } catch (err) {
+      console.error('Error saving evaluation:', err);
+      alert('Failed to save evaluation');
+    }
   }
 
   navigateToDashboard() {

@@ -5,7 +5,7 @@
       <img *ngIf="!isSidebarCollapsed" src="assets/logo.png" alt="iDUELA" class="logo" />
       <img *ngIf="isSidebarCollapsed" src="assets/logo.png" alt="iDUELA" class="logo-small" />
     </div>
-    
+
     <nav class="sidebar-nav">
       <div class="nav-section">
         <div class="section-title" *ngIf="!isSidebarCollapsed">Home</div>
@@ -22,9 +22,9 @@
           <span class="nav-text" *ngIf="!isSidebarCollapsed">Evaluation</span>
         </div>
       </div>
-      
+
       <div class="nav-spacer"></div>
-      
+
       <div class="nav-item sign-out" (click)="signOut()">
         <span class="nav-icon"><i class="fas fa-sign-out-alt"></i></span>
         <span class="nav-text" *ngIf="!isSidebarCollapsed">Sign Out</span>
@@ -41,7 +41,7 @@
       </button>
       <div class="page-name">Performance Management System</div>
       <div class="user-info">
-        <span>{{ employeeName }}</span>
+        <span>Manager</span>
         <i class="fas fa-user-circle"></i>
       </div>
     </header>
@@ -50,9 +50,6 @@
     <div class="page-content">
       <div class="page-header">
         <h2>Self Evaluation - {{ reviewPeriodInfo.name }}</h2>
-        <button class="btn-back" (click)="navigateToSelfEvaluation()">
-          <i class="fas fa-arrow-left"></i> Back to Self Evaluation
-        </button>
       </div>
 
       <!-- Review Period Info Card -->
@@ -80,22 +77,13 @@
       <!-- Tabs -->
       <div class="tabs-container">
         <div class="tabs">
-          <button 
-            class="tab" 
-            [class.active]="activeTab === 'goals'" 
-            (click)="setActiveTab('goals')">
+          <button class="tab" [class.active]="activeTab === 'goals'" (click)="setActiveTab('goals')">
             Goals
           </button>
-          <button 
-            class="tab" 
-            [class.active]="activeTab === 'competencies'" 
-            (click)="setActiveTab('competencies')">
+          <button class="tab" [class.active]="activeTab === 'competencies'" (click)="setActiveTab('competencies')">
             Competencies
           </button>
-          <button 
-            class="tab" 
-            [class.active]="activeTab === 'values'" 
-            (click)="setActiveTab('values')">
+          <button class="tab" [class.active]="activeTab === 'values'" (click)="setActiveTab('values')">
             Values
           </button>
         </div>
@@ -124,23 +112,16 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <tr *ngFor="let goal of getGoalsByType('Personal Goal'); let i = index">
+                  <tr *ngFor="let goal of getGoalsByType('Personal'); let i = index">
                     <td>{{ i + 1 }}</td>
-                    <td class="goal-name">{{ goal.name }}</td>
+                    <td class="goal-name">{{ goal.title }}</td>
                     <td class="weight-cell">{{ goal.weight }}%</td>
                     <td class="comments-cell">
-                      <textarea 
-                        [(ngModel)]="goal.employeeComments" 
-                        placeholder="Enter your comments...">
+                      <textarea [(ngModel)]="goal.employeeComments" placeholder="Enter your comments...">
                       </textarea>
                     </td>
                     <td class="rating-cell">
-                      <input 
-                        type="number" 
-                        [(ngModel)]="goal.employeeRating" 
-                        min="1" 
-                        max="5" 
-                        step="0.1"
+                      <input type="number" [(ngModel)]="goal.employeeRating" min="1" max="5" step="0.1"
                         placeholder="1-5" />
                     </td>
                   </tr>
@@ -164,23 +145,16 @@
                   </tr>
                 </thead>
                 <tbody>
-                  <tr *ngFor="let goal of getGoalsByType('Development Goal'); let i = index">
+                  <tr *ngFor="let goal of getGoalsByType('Development'); let i = index">
                     <td>{{ i + 1 }}</td>
-                    <td class="goal-name">{{ goal.name }}</td>
+                    <td class="goal-name">{{ goal.title }}</td>
                     <td class="weight-cell">{{ goal.weight }}%</td>
                     <td class="comments-cell">
-                      <textarea 
-                        [(ngModel)]="goal.employeeComments" 
-                        placeholder="Enter your comments...">
+                      <textarea [(ngModel)]="goal.employeeComments" placeholder="Enter your comments...">
                       </textarea>
                     </td>
                     <td class="rating-cell">
-                      <input 
-                        type="number" 
-                        [(ngModel)]="goal.employeeRating" 
-                        min="1" 
-                        max="5" 
-                        step="0.1"
+                      <input type="number" [(ngModel)]="goal.employeeRating" min="1" max="5" step="0.1"
                         placeholder="1-5" />
                     </td>
                   </tr>
@@ -215,23 +189,16 @@
               <tbody>
                 <tr *ngFor="let competency of competencies; let i = index">
                   <td>{{ i + 1 }}</td>
-                  <td class="goal-name">{{ competency.name }}</td>
+                  <td class="goal-name">{{ competency.competency_name }}</td>
                   <td>{{ competency.description }}</td>
-                  <td>{{ competency.minProficiency }}</td>
-                  <td>{{ competency.maxProficiency }}</td>
+                  <td>{{ competency.min_proficiency_level }}</td>
+                  <td>{{ competency.max_proficiency_level }}</td>
                   <td class="comments-cell">
-                    <textarea 
-                      [(ngModel)]="competency.employeeComments" 
-                      placeholder="Enter your comments...">
+                    <textarea [(ngModel)]="competency.employeeComments" placeholder="Enter your comments...">
                     </textarea>
                   </td>
                   <td class="rating-cell">
-                    <input 
-                      type="number" 
-                      [(ngModel)]="competency.employeeRating" 
-                      min="1" 
-                      max="5" 
-                      step="0.1"
+                    <input type="number" [(ngModel)]="competency.employeeRating" min="1" max="5" step="0.1"
                       placeholder="1-5" />
                   </td>
                 </tr>
@@ -262,20 +229,13 @@
               <tbody>
                 <tr *ngFor="let value of values; let i = index">
                   <td>{{ i + 1 }}</td>
-                  <td class="goal-name">{{ value.name }}</td>
+                  <td class="goal-name">{{ value.value_name }}</td>
                   <td class="comments-cell">
-                    <textarea 
-                      [(ngModel)]="value.employeeComments" 
-                      placeholder="Enter your comments...">
+                    <textarea [(ngModel)]="value.employeeComments" placeholder="Enter your comments...">
                     </textarea>
                   </td>
                   <td class="rating-cell">
-                    <input 
-                      type="number" 
-                      [(ngModel)]="value.employeeRating" 
-                      min="1" 
-                      max="5" 
-                      step="0.1"
+                    <input type="number" [(ngModel)]="value.employeeRating" min="1" max="5" step="0.1"
                       placeholder="1-5" />
                   </td>
                 </tr>
@@ -293,4 +253,3 @@
     </div>
   </div>
 </div>
-

@@ -131,6 +131,7 @@ def permission_required(*permission_codes):
     
     This decorator checks if the user (via their role) has at least one of the specified permissions.
     Must be used after @authenticate_token to ensure request.user is set.
+    If permission check fails, tries to reload permissions cache and check again.
     """
     def decorator(f):
         @wraps(f)
@@ -143,11 +144,22 @@ def permission_required(*permission_codes):
                 return jsonify({'error': 'User ID not found in token'}), 401
             
             # Check if user has at least one of the required permissions
-            from services.permission_service import user_has_any_permission
-            if not user_has_any_permission(user_id, list(permission_codes)):
+            from services.permission_service import user_has_any_permission, reload_permissions
+            has_permission = user_has_any_permission(user_id, list(permission_codes))
+            
+            # If permission check fails, try reloading permissions cache and check again
+            if not has_permission:
+                try:
+                    reload_permissions()
+                    has_permission = user_has_any_permission(user_id, list(permission_codes))
+                except Exception as e:
+                    print(f"Warning: Could not reload permissions: {e}")
+            
+            if not has_permission:
                 return jsonify({
                     'error': 'Insufficient permissions',
-                    'required_permissions': list(permission_codes)
+                    'required_permissions': list(permission_codes),
+                    'user_id': user_id
                 }), 403
             
             return f(*args, **kwargs)

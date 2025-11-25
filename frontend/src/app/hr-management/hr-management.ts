@@ -16,7 +16,7 @@ export class HrManagementComponent {
   constructor(
     private router: Router,
     public permissionService: PermissionService
-  ) {}
+  ) { }
 
   toggleSidebar() {
     this.isSidebarCollapsed = !this.isSidebarCollapsed;
@@ -68,6 +68,10 @@ export class HrManagementComponent {
 
   navigateToPermissions() {
     this.router.navigate(['/hr-permissions']);
+  }
+
+  navigateToGoalsLibrary() {
+    this.router.navigate(['/goals-library']);
   }
 
   signOut() {

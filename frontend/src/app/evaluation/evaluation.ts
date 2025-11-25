@@ -1,6 +1,25 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
+import { EvaluationService } from '../../services/evaluation.service';
+
+interface Evaluation {
+  id: number;
+  score_card_id: number;
+  status: string;
+  employee_overall_score: number | null;
+  manager_overall_score: number | null;
+  hr_overall_score: number | null;
+  final_score: number | null;
+  created_at: string;
+  updated_at: string;
+  employee?: {
+    id: number;
+    employee_id: string;
+    full_name: string;
+    email: string;
+  };
+}
 
 @Component({
   selector: 'app-evaluation',
@@ -9,18 +28,38 @@ import { Router } from '@angular/router';
   templateUrl: './evaluation.html',
   styleUrls: ['./evaluation.css']
 })
-export class EvaluationComponent {
+export class EvaluationComponent implements OnInit {
   isSidebarCollapsed = false;
+  isLoading = false;
+  evaluations: Evaluation[] = [];
+  periodId: number | null = null;
 
-  evaluations = [
-    { id: 1, employeeName: 'John Doe', reviewPeriod: 'Q4 2024', employeeScore: 4.2, managerScore: 4.0, hrScore: 4.1, status: 'Evaluation Complete' },
-    { id: 2, employeeName: 'Jane Smith', reviewPeriod: 'Q4 2024', employeeScore: 4.5, managerScore: 4.3, hrScore: 4.4, status: 'Evaluation Complete' },
-    { id: 3, employeeName: 'Mike Johnson', reviewPeriod: 'Q4 2024', employeeScore: 3.8, managerScore: 3.9, hrScore: 3.9, status: 'Evaluation Complete' },
-    { id: 4, employeeName: 'Sarah Williams', reviewPeriod: 'Q3 2024', employeeScore: 4.7, managerScore: 4.5, hrScore: 4.6, status: 'Evaluation Complete' },
-    { id: 5, employeeName: 'David Brown', reviewPeriod: 'Q3 2024', employeeScore: 4.0, managerScore: 4.2, hrScore: 4.1, status: 'Evaluation Complete' }
-  ];
+  constructor(
+    private router: Router,
+    private route: ActivatedRoute,
+    private evaluationService: EvaluationService
+  ) { }
 
-  constructor(private router: Router) {}
+  ngOnInit() {
+    this.route.queryParams.subscribe(params => {
+      this.periodId = params['periodId'] ? +params['periodId'] : null;
+      this.loadEvaluations();
+    });
+  }
+
+  loadEvaluations() {
+    this.isLoading = true;
+    this.evaluationService.getAllEvaluations(this.periodId || undefined).subscribe({
+      next: (data: any[]) => {
+        this.evaluations = data;
+        this.isLoading = false;
+      },
+      error: (err) => {
+        console.error('Failed to load evaluations:', err);
+        this.isLoading = false;
+      }
+    });
+  }
 
   toggleSidebar() {
     this.isSidebarCollapsed = !this.isSidebarCollapsed;
@@ -51,7 +90,23 @@ export class EvaluationComponent {
   }
 
   viewEvaluationDetails(evaluationId: number) {
-    this.router.navigate(['/evaluation-details'], { queryParams: { id: evaluationId } });
+    const queryParams: any = { id: evaluationId };
+    if (this.periodId) {
+      queryParams.periodId = this.periodId;
+    }
+    this.router.navigate(['/evaluation-details'], { queryParams });
+  }
+
+  navigateToReports() {
+    this.router.navigate(['/hr-reports']);
+  }
+
+  navigateToManagement() {
+    this.router.navigate(['/hr-management']);
+  }
+
+  navigateToGoalsLibrary() {
+    this.router.navigate(['/goals-library']);
   }
 
   signOut() {

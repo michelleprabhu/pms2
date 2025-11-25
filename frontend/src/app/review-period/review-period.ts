@@ -104,6 +104,10 @@ export class ReviewPeriod implements OnInit {
     this.router.navigate(['/hr-management']);
   }
 
+  navigateToGoalsLibrary() {
+    this.router.navigate(['/goals-library']);
+  }
+
   signOut() {
     this.authService.logout();
     this.router.navigate(['/login']);
@@ -157,10 +161,10 @@ export class ReviewPeriod implements OnInit {
         this.isSubmitting = false;
         this.successMessage = 'Review Period created successfully!';
         console.log('Review Period created:', response);
-        
+
         // Reload periods to show new one in table
         this.loadReviewPeriods();
-        
+
         setTimeout(() => {
           this.closeForm();
         }, 2000);

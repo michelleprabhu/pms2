@@ -5,7 +5,7 @@
       <img *ngIf="!isSidebarCollapsed" src="assets/logo.png" alt="iDUELA" class="logo" />
       <img *ngIf="isSidebarCollapsed" src="assets/logo.png" alt="iDUELA" class="logo-small" />
     </div>
-    
+
     <nav class="sidebar-nav">
       <div class="nav-section">
         <div class="section-title" *ngIf="!isSidebarCollapsed">Home</div>
@@ -27,7 +27,7 @@
         </div>
       </div>
 
-      <div class="nav-section" *ngIf="permissionService.hasPermission('view_hr_reports_page')">
+      <div class="nav-section">
         <div class="section-title" *ngIf="!isSidebarCollapsed">Analytics</div>
         <div class="nav-item" (click)="navigateToReports()">
           <span class="nav-icon"><i class="fas fa-chart-bar"></i></span>
@@ -41,14 +41,18 @@
           <span class="nav-icon"><i class="fas fa-calendar-alt"></i></span>
           <span class="nav-text" *ngIf="!isSidebarCollapsed">Review Periods</span>
         </div>
-        <div class="nav-item" *ngIf="permissionService.hasPermission('view_hr_management_page')" (click)="navigateToManagement()">
+        <div class="nav-item" (click)="navigateToManagement()">
           <span class="nav-icon"><i class="fas fa-cog"></i></span>
           <span class="nav-text" *ngIf="!isSidebarCollapsed">Management</span>
         </div>
+        <div class="nav-item" (click)="navigateToGoalsLibrary()">
+          <span class="nav-icon"><i class="fas fa-bullseye"></i></span>
+          <span class="nav-text" *ngIf="!isSidebarCollapsed">Goals Library</span>
+        </div>
       </div>
-      
+
       <div class="nav-spacer"></div>
-      
+
       <div class="nav-item sign-out" (click)="signOut()">
         <span class="nav-icon"><i class="fas fa-sign-out-alt"></i></span>
         <span class="nav-text" *ngIf="!isSidebarCollapsed">Sign Out</span>
@@ -92,34 +96,34 @@
             </thead>
             <tbody>
               @if (isLoading) {
-                <tr>
-                  <td colspan="6" style="text-align: center; padding: 40px;">
-                    <span>Loading periods...</span>
-                  </td>
-                </tr>
+              <tr>
+                <td colspan="6" style="text-align: center; padding: 40px;">
+                  <span>Loading periods...</span>
+                </td>
+              </tr>
               } @else if (activePeriods.length === 0) {
-                <tr>
-                  <td colspan="6" style="text-align: center; padding: 40px; color: #999;">
-                    No active periods found
-                  </td>
-                </tr>
+              <tr>
+                <td colspan="6" style="text-align: center; padding: 40px; color: #999;">
+                  No active periods found
+                </td>
+              </tr>
               } @else {
-                @for (period of activePeriods; track period.id) {
-                  <tr>
-                    <td>{{ period.period_name }}</td>
-                    <td>{{ period.period_type }}</td>
-                    <td>{{ formatDate(period.start_date) }}</td>
-                    <td>{{ formatDate(period.end_date) }}</td>
-                    <td>
-                      <span class="status-badge status-open">{{ period.status || 'Open' }}</span>
-                    </td>
-                    <td>
-                      <button class="btn-action btn-close" (click)="closePeriod(period.id)" title="Close Period">
-                        <i class="fas fa-times-circle"></i> Close
-                      </button>
-                    </td>
-                  </tr>
-                }
+              @for (period of activePeriods; track period.id) {
+              <tr>
+                <td>{{ period.period_name }}</td>
+                <td>{{ period.period_type }}</td>
+                <td>{{ formatDate(period.start_date) }}</td>
+                <td>{{ formatDate(period.end_date) }}</td>
+                <td>
+                  <span class="status-badge status-open">{{ period.status || 'Open' }}</span>
+                </td>
+                <td>
+                  <button class="btn-action btn-close" (click)="closePeriod(period.id)" title="Close Period">
+                    <i class="fas fa-times-circle"></i> Close
+                  </button>
+                </td>
+              </tr>
+              }
               }
             </tbody>
           </table>
@@ -143,34 +147,34 @@
             </thead>
             <tbody>
               @if (isLoading) {
-                <tr>
-                  <td colspan="6" style="text-align: center; padding: 40px;">
-                    <span>Loading periods...</span>
-                  </td>
-                </tr>
+              <tr>
+                <td colspan="6" style="text-align: center; padding: 40px;">
+                  <span>Loading periods...</span>
+                </td>
+              </tr>
               } @else if (inactivePeriods.length === 0) {
-                <tr>
-                  <td colspan="6" style="text-align: center; padding: 40px; color: #999;">
-                    No inactive periods found
-                  </td>
-                </tr>
+              <tr>
+                <td colspan="6" style="text-align: center; padding: 40px; color: #999;">
+                  No inactive periods found
+                </td>
+              </tr>
               } @else {
-                @for (period of inactivePeriods; track period.id) {
-                  <tr>
-                    <td>{{ period.period_name }}</td>
-                    <td>{{ period.period_type }}</td>
-                    <td>{{ formatDate(period.start_date) }}</td>
-                    <td>{{ formatDate(period.end_date) }}</td>
-                    <td>
-                      <span class="status-badge status-closed">{{ period.status || 'Closed' }}</span>
-                    </td>
-                    <td>
-                      <button class="btn-action btn-open" (click)="openPeriod(period.id)" title="Open Period">
-                        <i class="fas fa-check-circle"></i> Open
-                      </button>
-                    </td>
-                  </tr>
-                }
+              @for (period of inactivePeriods; track period.id) {
+              <tr>
+                <td>{{ period.period_name }}</td>
+                <td>{{ period.period_type }}</td>
+                <td>{{ formatDate(period.start_date) }}</td>
+                <td>{{ formatDate(period.end_date) }}</td>
+                <td>
+                  <span class="status-badge status-closed">{{ period.status || 'Closed' }}</span>
+                </td>
+                <td>
+                  <button class="btn-action btn-open" (click)="openPeriod(period.id)" title="Open Period">
+                    <i class="fas fa-check-circle"></i> Open
+                  </button>
+                </td>
+              </tr>
+              }
               }
             </tbody>
           </table>
@@ -186,43 +190,34 @@
           <i class="fas fa-times"></i> Cancel
         </button>
       </div>
-      
+
       <form [formGroup]="reviewPeriodForm" (ngSubmit)="onSubmit()" class="review-form">
         <!-- Success Message -->
         @if (successMessage) {
-          <div class="success-message">{{ successMessage }}</div>
+        <div class="success-message">{{ successMessage }}</div>
         }
 
         <!-- Error Message -->
         @if (errorMessage) {
-          <div class="error-message">{{ errorMessage }}</div>
+        <div class="error-message">{{ errorMessage }}</div>
         }
 
         <!-- Period Name -->
         <div class="form-group">
           <label for="periodName">Period Name <span class="required">*</span></label>
-          <input 
-            type="text" 
-            id="periodName" 
-            formControlName="periodName"
-            class="form-control"
+          <input type="text" id="periodName" formControlName="periodName" class="form-control"
             [class.invalid]="reviewPeriodForm.get('periodName')?.invalid && reviewPeriodForm.get('periodName')?.touched"
-            placeholder="e.g., Q1 2024 Review"
-          />
+            placeholder="e.g., Q1 2024 Review" />
           @if (reviewPeriodForm.get('periodName')?.invalid && reviewPeriodForm.get('periodName')?.touched) {
-            <span class="error-text">This field is required</span>
+          <span class="error-text">This field is required</span>
           }
         </div>
 
         <!-- Period Type -->
         <div class="form-group">
           <label for="periodType">Period Type <span class="required">*</span></label>
-          <select 
-            id="periodType" 
-            formControlName="periodType"
-            class="form-control"
-            [class.invalid]="reviewPeriodForm.get('periodType')?.invalid && reviewPeriodForm.get('periodType')?.touched"
-          >
+          <select id="periodType" formControlName="periodType" class="form-control"
+            [class.invalid]="reviewPeriodForm.get('periodType')?.invalid && reviewPeriodForm.get('periodType')?.touched">
             <option value="">Select Period Type</option>
             <option value="Q1">Q1</option>
             <option value="Q2">Q2</option>
@@ -232,32 +227,22 @@
             <option value="Mid-Year">Mid-Year</option>
           </select>
           @if (reviewPeriodForm.get('periodType')?.invalid && reviewPeriodForm.get('periodType')?.touched) {
-            <span class="error-text">This field is required</span>
+          <span class="error-text">This field is required</span>
           }
         </div>
 
         <!-- Financial Period -->
         <div class="form-group">
           <label for="financialPeriod">Financial Period</label>
-          <input 
-            type="text" 
-            id="financialPeriod" 
-            formControlName="financialPeriod"
-            class="form-control"
-            placeholder="e.g., FY2024"
-          />
+          <input type="text" id="financialPeriod" formControlName="financialPeriod" class="form-control"
+            placeholder="e.g., FY2024" />
         </div>
 
         <!-- Description -->
         <div class="form-group">
           <label for="description">Description</label>
-          <textarea 
-            id="description" 
-            formControlName="description"
-            class="form-control textarea"
-            rows="5"
-            placeholder="Describe the review period..."
-          ></textarea>
+          <textarea id="description" formControlName="description" class="form-control textarea" rows="5"
+            placeholder="Describe the review period..."></textarea>
         </div>
 
         <!-- Start Date and End Date -->
@@ -266,17 +251,12 @@
             <label for="startDate">Start Date <span class="required">*</span></label>
             <div class="date-input">
               <i class="fas fa-calendar"></i>
-              <input 
-                type="date" 
-                id="startDate" 
-                formControlName="startDate"
-                class="form-control"
+              <input type="date" id="startDate" formControlName="startDate" class="form-control"
                 [class.invalid]="reviewPeriodForm.get('startDate')?.invalid && reviewPeriodForm.get('startDate')?.touched"
-                placeholder="Pick a date"
-              />
+                placeholder="Pick a date" />
             </div>
             @if (reviewPeriodForm.get('startDate')?.invalid && reviewPeriodForm.get('startDate')?.touched) {
-              <span class="error-text">This field is required</span>
+            <span class="error-text">This field is required</span>
             }
           </div>
 
@@ -284,21 +264,16 @@
             <label for="endDate">End Date <span class="required">*</span></label>
             <div class="date-input">
               <i class="fas fa-calendar"></i>
-              <input 
-                type="date" 
-                id="endDate" 
-                formControlName="endDate"
-                class="form-control"
+              <input type="date" id="endDate" formControlName="endDate" class="form-control"
                 [class.invalid]="(reviewPeriodForm.get('endDate')?.invalid && reviewPeriodForm.get('endDate')?.touched) || reviewPeriodForm.get('endDate')?.errors?.['endDateInvalid']"
-                placeholder="Pick a date"
-              />
+                placeholder="Pick a date" />
             </div>
             @if (reviewPeriodForm.get('endDate')?.invalid && reviewPeriodForm.get('endDate')?.touched) {
-              @if (reviewPeriodForm.get('endDate')?.errors?.['endDateInvalid']) {
-                <span class="error-text">End date must be after start date</span>
-              } @else {
-                <span class="error-text">This field is required</span>
-              }
+            @if (reviewPeriodForm.get('endDate')?.errors?.['endDateInvalid']) {
+            <span class="error-text">End date must be after start date</span>
+            } @else {
+            <span class="error-text">This field is required</span>
+            }
             }
           </div>
         </div>
@@ -306,19 +281,16 @@
         <!-- Status -->
         <div class="form-group">
           <label for="status">Status <span class="required">*</span></label>
-          <select 
-            id="status" 
-            formControlName="status"
-            class="form-control"
-            [class.invalid]="reviewPeriodForm.get('status')?.invalid && reviewPeriodForm.get('status')?.touched"
-          >
+          <select id="status" formControlName="status" class="form-control"
+            [class.invalid]="reviewPeriodForm.get('status')?.invalid && reviewPeriodForm.get('status')?.touched">
             <option value="Closed">Closed</option>
             <option value="Open">Open</option>
           </select>
           @if (reviewPeriodForm.get('status')?.invalid && reviewPeriodForm.get('status')?.touched) {
-            <span class="error-text">This field is required</span>
+          <span class="error-text">This field is required</span>
           }
-          <small class="form-hint">Note: Only one period can be open at a time. Opening this period will automatically close any other open period.</small>
+          <small class="form-hint">Note: Only one period can be open at a time. Opening this period will automatically
+            close any other open period.</small>
         </div>
 
         <!-- Submit Button -->

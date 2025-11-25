@@ -5,7 +5,7 @@
       <img *ngIf="!isSidebarCollapsed" src="assets/logo.png" alt="iDUELA" class="logo" />
       <img *ngIf="isSidebarCollapsed" src="assets/logo.png" alt="iDUELA" class="logo-small" />
     </div>
-    
+
     <nav class="sidebar-nav">
       <div class="nav-section">
         <div class="section-title" *ngIf="!isSidebarCollapsed">Home</div>
@@ -22,9 +22,9 @@
           <span class="nav-text" *ngIf="!isSidebarCollapsed">Evaluation</span>
         </div>
       </div>
-      
+
       <div class="nav-spacer"></div>
-      
+
       <div class="nav-item sign-out" (click)="signOut()">
         <span class="nav-icon"><i class="fas fa-sign-out-alt"></i></span>
         <span class="nav-text" *ngIf="!isSidebarCollapsed">Sign Out</span>
@@ -53,25 +53,17 @@
       <!-- Active Review Periods -->
       <div class="review-periods-section">
         <h2 class="section-heading">Active Review Periods</h2>
-        <div class="periods-grid">
-          <div class="period-card" *ngFor="let period of activeReviewPeriods" (click)="viewPeriodEvaluations(period.id)">
+        <div *ngIf="isLoading" class="loading-message">Loading review periods...</div>
+        <div class="periods-grid" *ngIf="!isLoading">
+          <div class="period-card" *ngFor="let period of activeReviewPeriods"
+            (click)="viewPeriodEvaluations(period.id)">
             <div class="period-header">
-              <h3 class="period-name">{{ period.name }}</h3>
+              <h3 class="period-name">{{ period.period_name }}</h3>
               <span class="status-badge active">{{ period.status }}</span>
             </div>
             <div class="period-dates">
               <i class="fas fa-calendar"></i>
-              <span>{{ period.startDate }} - {{ period.endDate }}</span>
-            </div>
-            <div class="period-stats">
-              <div class="stat-item">
-                <i class="fas fa-check-circle evaluation-icon-completed"></i>
-                <span class="stat-text">{{ period.evaluationsCompleted }} Evaluations Completed</span>
-              </div>
-              <div class="stat-item">
-                <i class="fas fa-clock evaluation-icon-pending"></i>
-                <span class="stat-text">{{ period.evaluationsPending }} Evaluations Pending</span>
-              </div>
+              <span>{{ formatDate(period.start_date) }} - {{ formatDate(period.end_date) }}</span>
             </div>
             <button class="btn-view-employees" (click)="viewPeriodEvaluations(period.id)">
               View Team Members <i class="fas fa-arrow-right"></i>
@@ -86,7 +78,7 @@
             </div>
             <div class="period-dates">
               <i class="fas fa-calendar"></i>
-              <span>Jan 1, 2025 - Mar 31, 2025</span>
+              <span>Current Period</span>
             </div>
             <div class="period-stats">
               <div class="stat-item">
@@ -97,6 +89,10 @@
             <button class="btn-view-employees" (click)="navigateToSelfEvaluation()">
               Continue to Self Evaluation <i class="fas fa-arrow-right"></i>
             </button>
+          </div>
+
+          <div *ngIf="activeReviewPeriods.length === 0 && !isLoading" class="empty-message">
+            No active review periods found
           </div>
         </div>
       </div>
@@ -110,26 +106,30 @@
               <tr>
                 <th>S.No</th>
                 <th>Review Period</th>
+                <th>Period Type</th>
                 <th>Start Date</th>
                 <th>End Date</th>
-                <th>Team Members</th>
                 <th>Status</th>
                 <th>Action</th>
               </tr>
             </thead>
             <tbody>
-              <tr *ngFor="let period of completedReviewPeriods; let i = index" class="clickable-row" (click)="viewPeriodEvaluations(period.id)">
+              <tr *ngFor="let period of completedReviewPeriods; let i = index" class="clickable-row"
+                (click)="viewPeriodEvaluations(period.id)">
                 <td>{{ i + 1 }}</td>
-                <td class="period-name">{{ period.name }}</td>
-                <td>{{ period.startDate }}</td>
-                <td>{{ period.endDate }}</td>
-                <td>{{ period.employeeCount }}</td>
+                <td class="period-name">{{ period.period_name }}</td>
+                <td>{{ period.period_type || 'N/A' }}</td>
+                <td>{{ formatDate(period.start_date) }}</td>
+                <td>{{ formatDate(period.end_date) }}</td>
                 <td><span class="status-badge completed">{{ period.status }}</span></td>
                 <td>
                   <button class="btn-view-small" (click)="viewPeriodEvaluations(period.id); $event.stopPropagation()">
                     <i class="fas fa-eye"></i> View
                   </button>
                 </td>
+              </tr>
+              <tr *ngIf="completedReviewPeriods.length === 0">
+                <td colspan="7" class="empty-message">No completed review periods found</td>
               </tr>
             </tbody>
           </table>
@@ -138,4 +138,3 @@
     </div>
   </div>
 </div>
-

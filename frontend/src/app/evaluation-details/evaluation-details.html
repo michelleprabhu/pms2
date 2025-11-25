@@ -63,10 +63,13 @@
       <div class="page-header">
         <h2>Employee Evaluation Details</h2>
         <button class="btn-back" (click)="navigateToEvaluation()">
-          <i class="fas fa-arrow-left"></i> Back to Evaluations
+          <i class="fas fa-arrow-left"></i> Back to Review Periods
         </button>
       </div>
 
+      <div *ngIf="isLoading" class="loading-message">Loading evaluation details...</div>
+
+      <div *ngIf="!isLoading">
       <!-- Employee Info Card -->
       <div class="info-card">
         <div class="info-grid">
@@ -280,7 +283,8 @@
       <!-- Action Buttons -->
       <div class="action-buttons">
         <button class="btn-secondary" (click)="navigateToEvaluation()">Cancel</button>
-        <button class="btn-primary">Save Evaluation</button>
+        <button class="btn-primary" (click)="saveEvaluation()">Save Evaluation</button>
+      </div>
       </div>
     </div>
   </div>

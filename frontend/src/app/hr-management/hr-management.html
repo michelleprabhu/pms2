@@ -5,7 +5,7 @@
       <img *ngIf="!isSidebarCollapsed" src="assets/logo.png" alt="iDUELA" class="logo" />
       <img *ngIf="isSidebarCollapsed" src="assets/logo.png" alt="iDUELA" class="logo-small" />
     </div>
-    
+
     <nav class="sidebar-nav">
       <div class="nav-section">
         <div class="section-title" *ngIf="!isSidebarCollapsed">Home</div>
@@ -29,7 +29,7 @@
 
       <div class="nav-section">
         <div class="section-title" *ngIf="!isSidebarCollapsed">Analytics</div>
-        <div class="nav-item" *ngIf="permissionService.hasPermission('view_hr_reports_page')" (click)="navigateToReports()">
+        <div class="nav-item" (click)="navigateToReports()">
           <span class="nav-icon"><i class="fas fa-chart-bar"></i></span>
           <span class="nav-text" *ngIf="!isSidebarCollapsed">Reports</span>
         </div>
@@ -37,18 +37,22 @@
 
       <div class="nav-section">
         <div class="section-title" *ngIf="!isSidebarCollapsed">Settings</div>
-        <div class="nav-item active" *ngIf="permissionService.hasPermission('view_hr_management_page')" (click)="navigateToManagement()">
+        <div class="nav-item active" (click)="navigateToManagement()">
           <span class="nav-icon"><i class="fas fa-cogs"></i></span>
           <span class="nav-text" *ngIf="!isSidebarCollapsed">Management</span>
         </div>
-        <div class="nav-item" *ngIf="permissionService.hasAnyPermission(['create_review_period', 'edit_review_period', 'view_evaluation_page'])" (click)="navigateToReviewPeriod()">
+        <div class="nav-item" (click)="navigateToReviewPeriod()">
           <span class="nav-icon"><i class="fas fa-calendar-alt"></i></span>
           <span class="nav-text" *ngIf="!isSidebarCollapsed">Review Periods</span>
         </div>
+        <div class="nav-item" (click)="navigateToGoalsLibrary()">
+          <span class="nav-icon"><i class="fas fa-bullseye"></i></span>
+          <span class="nav-text" *ngIf="!isSidebarCollapsed">Goals Library</span>
+        </div>
       </div>
-      
+
       <div class="nav-spacer"></div>
-      
+
       <div class="nav-item sign-out" (click)="signOut()">
         <span class="nav-icon"><i class="fas fa-sign-out-alt"></i></span>
         <span class="nav-text" *ngIf="!isSidebarCollapsed">Sign Out</span>

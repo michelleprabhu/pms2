@@ -93,10 +93,21 @@ def get_user_permissions(user_id: int) -> List[Permission]:
 def get_user_permission_codes(user_id: int) -> Set[str]:
     """Get permission codes for a user (via their role)"""
     user = User.query.filter_by(id=user_id, deleted_at=None).first()
-    if not user or not user.role_id:
+    if not user:
+        print(f"Warning: User {user_id} not found")
+        return set()
+    if not user.role_id:
+        print(f"Warning: User {user_id} has no role_id")
         return set()
     
-    return get_permission_codes_by_role(user.role_id)
+    permissions = get_permission_codes_by_role(user.role_id)
+    if not permissions:
+        print(f"Warning: No permissions found for role_id {user.role_id} (user {user_id})")
+        # Try reloading permissions
+        reload_permissions()
+        permissions = get_permission_codes_by_role(user.role_id)
+    
+    return permissions
 
 
 def user_has_permission(user_id: int, permission_code: str) -> bool:

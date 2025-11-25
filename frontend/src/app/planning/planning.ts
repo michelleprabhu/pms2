@@ -75,7 +75,7 @@ export class PlanningComponent implements OnInit {
     private router: Router,
     private http: HttpClient,
     public permissionService: PermissionService
-  ) {}
+  ) { }
 
   ngOnInit() {
     this.loadEligibilityProfiles();
@@ -113,11 +113,11 @@ export class PlanningComponent implements OnInit {
           description: profile.description,
           department: profile.department,
           positionCriteria: profile.position_criteria,
-      goalsWeightage: 60,
-      competenciesWeightage: 25,
-      valuesWeightage: 15,
+          goalsWeightage: 60,
+          competenciesWeightage: 25,
+          valuesWeightage: 15,
           matchingEmployees: profile.matching_employees,
-      selected: false
+          selected: false
         }));
       },
       error: (err) => {
@@ -161,6 +161,18 @@ export class PlanningComponent implements OnInit {
 
   navigateToEligibilityProfiles() {
     this.router.navigate(['/planning/eligibility-profiles']);
+  }
+
+  navigateToGoalsLibrary() {
+    this.router.navigate(['/goals-library']);
+  }
+
+  navigateToCompetenciesLibrary() {
+    this.router.navigate(['/competencies-library']);
+  }
+
+  navigateToValuesLibrary() {
+    this.router.navigate(['/values-library']);
   }
 
   viewPlanningEmployees(periodId: number) {
@@ -209,9 +221,9 @@ export class PlanningComponent implements OnInit {
   }
 
   calculateTotal() {
-    this.totalWeightage = 
-      Number(this.weightageConfig.goals) + 
-      Number(this.weightageConfig.competencies) + 
+    this.totalWeightage =
+      Number(this.weightageConfig.goals) +
+      Number(this.weightageConfig.competencies) +
       Number(this.weightageConfig.values);
   }
 
@@ -249,18 +261,18 @@ export class PlanningComponent implements OnInit {
 
     this.http.post<any>(`${this.apiUrl}/planning/generate-score-cards`, payload, { headers }).subscribe({
       next: (response) => {
-      this.isGenerating = false;
-      this.closeStartPlanningModal();
-      
+        this.isGenerating = false;
+        this.closeStartPlanningModal();
+
         // Map response employees to GeneratedEmployee format
         this.generatedEmployees = response.employees.map((emp: any) => ({
           name: emp.name,
           department: emp.department,
           position: emp.position
         }));
-        
+
         // Show generated employees modal
-      this.showGeneratedEmployees = true;
+        this.showGeneratedEmployees = true;
       },
       error: (err) => {
         this.isGenerating = false;
@@ -285,7 +297,7 @@ export class PlanningComponent implements OnInit {
       { name: 'William Taylor', department: 'Engineering', position: 'DevOps Engineer' },
       { name: 'Elizabeth Anderson', department: 'Marketing', position: 'Content Manager' }
     ];
-    
+
     return mockEmployees.slice(0, this.getTotalEmployees());
   }
 
