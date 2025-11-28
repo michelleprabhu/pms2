@@ -5,6 +5,7 @@ import { Router, ActivatedRoute } from '@angular/router';
 import { EmployeeService } from '../../services/employee.service';
 import { DepartmentService } from '../../services/department.service';
 import { PositionService } from '../../services/position.service';
+import { UserService } from '../../services/user.service';
 
 interface Education {
   id: number;
@@ -44,6 +45,7 @@ export class HrEmployeeFormComponent implements OnInit {
   private employeeService = inject(EmployeeService);
   private departmentService = inject(DepartmentService);
   private positionService = inject(PositionService);
+  private userService = inject(UserService);
 
   isSidebarCollapsed = false;
   isEditMode = false;
@@ -116,6 +118,7 @@ export class HrEmployeeFormComponent implements OnInit {
   positions: any[] = [];
   departments: any[] = [];
   employees: any[] = []; // For reporting manager dropdown
+  users: any[] = []; // For linked user dropdown
   statusOptions = ['Active', 'On Leave', 'Terminated'];
   gradeOptions = ['Grade 1', 'Grade 2', 'Grade 3', 'Grade 4', 'Grade 5', 'Grade 6', 'Grade 7', 'Grade 8', 'Grade 9', 'Grade 10'];
   documentTypeOptions = ['Resume', 'ID Proof', 'Certificate', 'Other'];
@@ -164,6 +167,36 @@ export class HrEmployeeFormComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error loading employees:', error);
+      }
+    });
+
+    // Load users for linked user dropdown
+    this.userService.getAllUsers(true).subscribe({
+      next: (users: any[]) => {
+        console.log('Users loaded successfully:', users);
+        this.users = users || [];
+        if (this.users.length === 0) {
+          console.warn('No users found in database');
+        }
+      },
+      error: (error) => {
+        console.error('Error loading users:', error);
+        const errorMsg = error.error?.error || error.message || 'Unknown error';
+        console.error('Full error details:', {
+          status: error.status,
+          statusText: error.statusText,
+          error: error.error
+        });
+        
+        // Only show error message if it's not a permission issue (403) or if it's a server error (500)
+        // For 403, the user might not have permission, so we'll just log it
+        if (error.status === 403) {
+          console.warn('Permission denied: User may not have access to view users');
+          this.users = [];
+        } else {
+          this.errorMessage = `Failed to load users: ${errorMsg}. Please check your permissions or try refreshing the page.`;
+          this.users = [];
+        }
       }
     });
   }
@@ -443,6 +476,9 @@ export class HrEmployeeFormComponent implements OnInit {
     }
     if (this.employeeForm.salaryGrade) {
       payload.salary_grade = this.employeeForm.salaryGrade;
+    }
+    if (this.employeeForm.linkedUser) {
+      payload.user_id = parseInt(this.employeeForm.linkedUser, 10);
     }
 
     if (this.isEditMode && this.employeeId) {

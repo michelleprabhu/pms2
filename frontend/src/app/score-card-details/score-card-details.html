@@ -160,7 +160,18 @@
           <div *ngIf="activeTab === 'goals'" class="tab-panel">
             <div class="tab-title-with-badge">
               <h2 class="tab-title">Goals</h2>
-              <span class="weightage-badge goals-badge">Goals Weightage: 60%</span>
+              <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
+                <span class="weightage-badge goals-badge">Goals Weightage: {{ goalsWeightage }}%</span>
+                <!-- Finalize Button and Message (shown when pending HR review or finalization) -->
+                <div *ngIf="isPendingHrReview()" style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px;">
+                  <p *ngIf="isPendingHrFinalization()" style="margin: 0; color: #666; font-size: 13px; font-style: italic;">
+                    Employee has accepted this score card. Please review and finalize.
+                  </p>
+                  <button class="btn-primary" (click)="finalizeScoreCard()" style="padding: 8px 16px; font-size: 14px;">
+                    <i class="fas fa-check-circle"></i> Finalize Score Card
+                  </button>
+                </div>
+              </div>
             </div>
 
             <!-- Planning Progress Card (only shown during planning phase) -->
@@ -194,9 +205,12 @@
               <button 
                 class="btn-primary" 
                 [disabled]="!canSendForAcceptance()"
-                [title]="canSendForAcceptance() ? '' : 'Total weight must equal 100%'"
-                (click)="sendForEmployeeAcceptance()">
+                [title]="!canSendForAcceptance() ? 'Add more goals. Current: ' + getTotalWeight() + '% of ' + goalsWeightage + '% required. Total weightage: ' + getTotalWeightage() + '%' : 'Send score card for employee acceptance'"
+                (click)="sendForEmployeeAcceptance()"
+                [style.opacity]="canSendForAcceptance() ? '1' : '0.6'"
+                [style.cursor]="canSendForAcceptance() ? 'pointer' : 'not-allowed'">
                 <i class="fas fa-paper-plane"></i> Send for Employee Acceptance
+                <span *ngIf="!canSendForAcceptance()" class="button-hint">({{ getTotalWeight() }}/{{ goalsWeightage }}% goals)</span>
               </button>
             </div>
 
@@ -232,13 +246,19 @@
                     <td>{{ goal.startDate }}</td>
                     <td>{{ goal.endDate }}</td>
                     <td *ngIf="showAcceptRejectButtons()" class="action-cell">
-                      <div class="action-buttons-inline" *ngIf="goal.addedBy !== 'HR'">
+                      <div class="action-buttons-inline" *ngIf="goal.addedBy !== 'HR' && goal.status !== 'accepted' && goal.status !== 'rejected'">
                         <button class="btn-accept" (click)="acceptGoal(goal)">
                           <i class="fas fa-check"></i> Accept
                         </button>
                         <button class="btn-reject" (click)="rejectGoal(goal)">
                           <i class="fas fa-times"></i> Reject
                         </button>
+                      </div>
+                      <div *ngIf="goal.status === 'accepted'" class="status-badge accepted">
+                        <i class="fas fa-check-circle"></i> Accepted
+                      </div>
+                      <div *ngIf="goal.status === 'rejected'" class="status-badge rejected">
+                        <i class="fas fa-times-circle"></i> Rejected
                       </div>
                     </td>
                   </tr>
@@ -258,8 +278,8 @@
               </table>
             </div>
 
-            <!-- Planning Discussion Section (only shown during planning phase) -->
-            <div *ngIf="isPlanningPhase()" class="planning-discussion">
+            <!-- Planning Discussion Section (shown during planning phase or if score card is loaded) -->
+            <div *ngIf="isPlanningPhase() || scoreCard" class="planning-discussion">
               <h3 class="discussion-title">Planning Discussion</h3>
               <div class="comments-list">
                 <div *ngFor="let comment of planningComments" class="comment-item">
@@ -270,6 +290,9 @@
                     <span class="comment-timestamp">{{ comment.timestamp | date:'short' }}</span>
                   </div>
                   <div class="comment-text">{{ comment.text }}</div>
+                </div>
+                <div *ngIf="planningComments.length === 0" class="empty-comments">
+                  <p>No comments yet. Start the discussion by adding a comment below.</p>
                 </div>
               </div>
               <div class="add-comment-section">
@@ -289,8 +312,14 @@
           <div *ngIf="activeTab === 'competencies'" class="tab-panel">
             <div class="tab-title-with-badge">
               <h2 class="tab-title">Competencies</h2>
-              <span class="weightage-badge competencies-badge">Competencies Weightage: 25%</span>
+              <div style="display: flex; align-items: center; gap: 12px;">
+                <button *ngIf="isPlanningPhase()" class="btn-secondary" (click)="openAddCompetencyModal()">
+                  <i class="fas fa-plus"></i> Add Competency
+                </button>
+                <span class="weightage-badge competencies-badge">Competencies Weightage: {{ competenciesWeightage }}%</span>
+              </div>
             </div>
+
             <div class="data-table-container">
               <table class="data-table">
                 <thead>
@@ -310,6 +339,9 @@
                     <td>{{ competency.minLevel }}</td>
                     <td>{{ competency.maxLevel }}</td>
                   </tr>
+                  <tr *ngIf="competencies.length === 0">
+                    <td colspan="5" class="empty-state">No competencies added yet.</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
@@ -319,8 +351,14 @@
           <div *ngIf="activeTab === 'values'" class="tab-panel">
             <div class="tab-title-with-badge">
               <h2 class="tab-title">Values</h2>
-              <span class="weightage-badge values-badge">Values Weightage: 15%</span>
+              <div style="display: flex; align-items: center; gap: 12px;">
+                <button *ngIf="isPlanningPhase()" class="btn-secondary" (click)="openAddValueModal()">
+                  <i class="fas fa-plus"></i> Add Value
+                </button>
+                <span class="weightage-badge values-badge">Values Weightage: {{ valuesWeightage }}%</span>
+              </div>
             </div>
+
             <div class="data-table-container">
               <table class="data-table">
                 <thead>
@@ -335,6 +373,9 @@
                     <td>{{ i + 1 }}</td>
                     <td>{{ value.name }}</td>
                     <td>{{ value.description }}</td>
+                  </tr>
+                  <tr *ngIf="values.length === 0">
+                    <td colspan="3" class="empty-state">No values added yet.</td>
                   </tr>
                 </tbody>
               </table>
@@ -415,6 +456,99 @@
         <div class="modal-footer">
           <button type="button" class="btn-cancel" (click)="closeAddGoalModal()">Cancel</button>
           <button type="button" class="btn-save" (click)="addGoal()">Add Goal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Add Competency Modal -->
+<div class="modal-overlay" *ngIf="showAddCompetencyModal" (click)="closeAddCompetencyModal()">
+  <div class="modal-container-responsive" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2 class="modal-title">Add New Competency</h2>
+      <button class="btn-close" (click)="closeAddCompetencyModal()">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <div class="modal-body">
+      <form class="goal-form">
+        <div class="form-group">
+          <label>Select from Library Competency</label>
+          <select class="form-control" [(ngModel)]="selectedLibraryCompetency" (change)="onLibraryCompetencySelected()" name="libraryCompetency" [disabled]="isLoadingLibraryCompetencies">
+            <option value="">-- Select a pre-defined competency or create custom --</option>
+            <option *ngFor="let comp of libraryCompetencies" [value]="comp.id">{{ comp.competency_name || comp.name }}</option>
+          </select>
+          <small *ngIf="isLoadingLibraryCompetencies" style="color: #666;">Loading library competencies...</small>
+        </div>
+        
+        <div class="form-divider" *ngIf="libraryCompetencies.length > 0">
+          <span>OR Create Custom Competency</span>
+        </div>
+
+        <div class="form-group">
+          <label>Name <span class="required">*</span></label>
+          <input type="text" class="form-control" placeholder="Enter competency name" [(ngModel)]="newCompetency.name" name="name" />
+        </div>
+        
+        <div class="form-group">
+          <label>Description</label>
+          <textarea class="form-control" rows="3" placeholder="Enter competency description" [(ngModel)]="newCompetency.description" name="description"></textarea>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>Target Level</label>
+            <input type="text" class="form-control" placeholder="e.g., Intermediate" [(ngModel)]="newCompetency.targetLevel" name="targetLevel" />
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" (click)="closeAddCompetencyModal()">Cancel</button>
+          <button type="button" class="btn-save" (click)="addCompetency()">Add Competency</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Add Value Modal -->
+<div class="modal-overlay" *ngIf="showAddValueModal" (click)="closeAddValueModal()">
+  <div class="modal-container-responsive" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2 class="modal-title">Add New Value</h2>
+      <button class="btn-close" (click)="closeAddValueModal()">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <div class="modal-body">
+      <form class="goal-form">
+        <div class="form-group">
+          <label>Select from Library Value</label>
+          <select class="form-control" [(ngModel)]="selectedLibraryValue" (change)="onLibraryValueSelected()" name="libraryValue" [disabled]="isLoadingLibraryValues">
+            <option value="">-- Select a pre-defined value or create custom --</option>
+            <option *ngFor="let val of libraryValues" [value]="val.id">{{ val.value_name || val.name }}</option>
+          </select>
+          <small *ngIf="isLoadingLibraryValues" style="color: #666;">Loading library values...</small>
+        </div>
+        
+        <div class="form-divider" *ngIf="libraryValues.length > 0">
+          <span>OR Create Custom Value</span>
+        </div>
+
+        <div class="form-group">
+          <label>Name <span class="required">*</span></label>
+          <input type="text" class="form-control" placeholder="Enter value name" [(ngModel)]="newValue.name" name="name" />
+        </div>
+        
+        <div class="form-group">
+          <label>Description</label>
+          <textarea class="form-control" rows="3" placeholder="Enter value description" [(ngModel)]="newValue.description" name="description"></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-cancel" (click)="closeAddValueModal()">Cancel</button>
+          <button type="button" class="btn-save" (click)="addValue()">Add Value</button>
         </div>
       </form>
     </div>

@@ -41,7 +41,7 @@
       </button>
       <div class="page-name">Performance Management System</div>
       <div class="user-info">
-        <span>HR Admin</span>
+        <span>{{ userName }}</span>
         <i class="fas fa-user-circle"></i>
       </div>
     </header>
@@ -269,6 +269,65 @@
         </div>
       </div>
 
+      <!-- Performance Score Summary Card -->
+      <div class="performance-summary-card">
+        <div class="performance-card-header">
+          <h3 class="performance-card-title">
+            <i class="fas fa-chart-line"></i> Performance Score Summary
+          </h3>
+        </div>
+        
+        <div class="performance-score-grid">
+          <div class="performance-score-item">
+            <div class="score-label">Goals</div>
+            <div class="score-value">
+              <span class="score-number">{{ formatScore(getTotalGoalsScore()) }}</span>
+              <span class="score-max">/ {{ goalsWeightage }}</span>
+            </div>
+            <div class="score-percentage">{{ getGoalsPercentage().toFixed(1) }}%</div>
+            <div class="score-progress-bar">
+              <div class="score-progress-fill" [style.width.%]="getGoalsPercentage()"></div>
+            </div>
+          </div>
+
+          <div class="performance-score-item">
+            <div class="score-label">Competencies</div>
+            <div class="score-value">
+              <span class="score-number">{{ formatScore(getTotalCompetenciesScore()) }}</span>
+              <span class="score-max">/ {{ competenciesWeightage }}</span>
+            </div>
+            <div class="score-percentage">{{ getCompetenciesPercentage().toFixed(1) }}%</div>
+            <div class="score-progress-bar">
+              <div class="score-progress-fill" [style.width.%]="getCompetenciesPercentage()"></div>
+            </div>
+          </div>
+
+          <div class="performance-score-item">
+            <div class="score-label">Values</div>
+            <div class="score-value">
+              <span class="score-number">{{ formatScore(getTotalValuesScore()) }}</span>
+              <span class="score-max">/ {{ valuesWeightage }}</span>
+            </div>
+            <div class="score-percentage">{{ getValuesPercentage().toFixed(1) }}%</div>
+            <div class="score-progress-bar">
+              <div class="score-progress-fill" [style.width.%]="getValuesPercentage()"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="performance-final-score">
+          <div class="final-score-label">Final Cumulative Score</div>
+          <div class="final-score-value">
+            <span class="final-score-number">{{ formatScore(getFinalCumulativeScore()) }}</span>
+            <span class="final-score-max">/ 100</span>
+          </div>
+          <div class="final-score-percentage">{{ getFinalPercentage().toFixed(1) }}%</div>
+          <div class="final-score-progress-bar">
+            <div class="final-score-progress-fill" [style.width.%]="getFinalPercentage()"></div>
+          </div>
+        </div>
+      </div>
+
       <!-- Action Buttons -->
       <div class="action-buttons">
         <button class="btn-secondary" (click)="navigateToEvaluation()">Cancel</button>
@@ -276,5 +335,13 @@
       </div>
     </div>
   </div>
+
+  <!-- Review Period Check Modal -->
+  <app-review-period-check-modal
+    *ngIf="showReviewPeriodModal"
+    [reviewPeriod]="reviewPeriodData"
+    (bypassConfirmed)="onBypassConfirmed()"
+    (cancelled)="onModalCancelled()">
+  </app-review-period-check-modal>
 </div>
 

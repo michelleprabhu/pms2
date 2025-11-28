@@ -328,12 +328,18 @@
 
           <div class="form-group">
             <label class="form-label">Linked User Account</label>
-            <select class="form-control" [(ngModel)]="employeeForm.linkedUser" name="linkedUser">
+            <select class="form-control" [(ngModel)]="employeeForm.linkedUser" name="linkedUser" [disabled]="isLoading">
               <option value="">None</option>
-              <option value="user1">user1@company.com</option>
-              <option value="user2">user2@company.com</option>
+              <option *ngFor="let user of users" [value]="user.id">
+                {{ user.email }} {{ user.username ? '(' + user.username + ')' : '' }}
+              </option>
             </select>
-            <small class="form-help">Link this employee to an existing user account for system access</small>
+            <small class="form-help" *ngIf="users.length === 0 && !isLoading">
+              No users found. Please create users first in the Users management page.
+            </small>
+            <small class="form-help" *ngIf="users.length > 0">
+              Link this employee to an existing user account for system access
+            </small>
           </div>
         </div>
 
@@ -794,8 +800,9 @@
             <label class="form-label">Linked User Account</label>
             <select class="form-control" [(ngModel)]="employeeForm.linkedUser" name="linkedUser">
               <option value="">None</option>
-              <option value="user1">user1@company.com</option>
-              <option value="user2">user2@company.com</option>
+              <option *ngFor="let user of users" [value]="user.id">
+                {{ user.email }} {{ user.username ? '(' + user.username + ')' : '' }}
+              </option>
             </select>
             <small class="form-help">Link this employee to an existing user account for system access</small>
           </div>

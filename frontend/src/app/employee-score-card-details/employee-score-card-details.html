@@ -87,25 +87,25 @@
 
         <div class="weightage-compact-row">
           <span class="weightage-compact-label">Goals:</span>
-          <span class="weightage-compact-percent">60%</span>
+          <span class="weightage-compact-percent">{{ goalsWeightage }}%</span>
           <div class="weightage-compact-bar-container">
-            <div class="weightage-compact-bar" style="width: 60%"></div>
+            <div class="weightage-compact-bar" [style.width]="goalsWeightage + '%'"></div>
           </div>
         </div>
 
         <div class="weightage-compact-row">
           <span class="weightage-compact-label">Competencies:</span>
-          <span class="weightage-compact-percent">25%</span>
+          <span class="weightage-compact-percent">{{ competenciesWeightage }}%</span>
           <div class="weightage-compact-bar-container">
-            <div class="weightage-compact-bar" style="width: 25%"></div>
+            <div class="weightage-compact-bar" [style.width]="competenciesWeightage + '%'"></div>
           </div>
         </div>
 
         <div class="weightage-compact-row">
           <span class="weightage-compact-label">Values:</span>
-          <span class="weightage-compact-percent">15%</span>
+          <span class="weightage-compact-percent">{{ valuesWeightage }}%</span>
           <div class="weightage-compact-bar-container">
-            <div class="weightage-compact-bar" style="width: 15%"></div>
+            <div class="weightage-compact-bar" [style.width]="valuesWeightage + '%'"></div>
           </div>
         </div>
       </div>
@@ -130,7 +130,7 @@
           <div *ngIf="activeTab === 'goals'" class="tab-panel">
             <div class="tab-title-with-badge">
               <h2 class="tab-title">Goals</h2>
-              <span class="weightage-badge goals-badge">Goals Weightage: 60%</span>
+              <span class="weightage-badge goals-badge">Goals Weightage: {{ goalsWeightage }}%</span>
             </div>
 
             <!-- Planning Progress Card (Employee View) -->
@@ -165,7 +165,7 @@
                 <i class="fas fa-plus"></i> Add Goal
               </button>
               <button class="btn-primary" [disabled]="!canSaveAndNotify()"
-                [title]="canSaveAndNotify() ? '' : 'Total weight must equal 100%'" (click)="saveAndNotify()">
+                [title]="canSaveAndNotify() ? '' : 'Total goal weight must equal ' + goalsWeightage + '% (HR-set goals weightage). Current: ' + getTotalWeight() + '%'" (click)="saveAndNotify()">
                 <i class="fas fa-bell"></i> Save and Notify
               </button>
             </div>
@@ -274,12 +274,12 @@
           <div *ngIf="activeTab === 'competencies'" class="tab-panel">
             <div class="tab-title-with-badge">
               <h2 class="tab-title">Competencies</h2>
-              <span class="weightage-badge competencies-badge">Competencies Weightage: 25%</span>
-            </div>
-            <div *ngIf="isEditingPhase()" class="planning-actions">
-              <button class="btn-secondary" (click)="openAddCompetencyModal()">
-                <i class="fas fa-plus"></i> Add Competency
-              </button>
+              <div style="display: flex; align-items: center; gap: 12px;">
+                <button *ngIf="isEditingPhase()" class="btn-secondary" (click)="openAddCompetencyModal()">
+                  <i class="fas fa-plus"></i> Add Competency
+                </button>
+                <span class="weightage-badge competencies-badge">Competencies Weightage: {{ competenciesWeightage }}%</span>
+              </div>
             </div>
             <div class="data-table-container">
               <table class="data-table">
@@ -309,12 +309,12 @@
           <div *ngIf="activeTab === 'values'" class="tab-panel">
             <div class="tab-title-with-badge">
               <h2 class="tab-title">Values</h2>
-              <span class="weightage-badge values-badge">Values Weightage: 15%</span>
-            </div>
-            <div *ngIf="isEditingPhase()" class="planning-actions">
-              <button class="btn-secondary" (click)="openAddValueModal()">
-                <i class="fas fa-plus"></i> Add Value
-              </button>
+              <div style="display: flex; align-items: center; gap: 12px;">
+                <button *ngIf="isEditingPhase()" class="btn-secondary" (click)="openAddValueModal()">
+                  <i class="fas fa-plus"></i> Add Value
+                </button>
+                <span class="weightage-badge values-badge">Values Weightage: {{ valuesWeightage }}%</span>
+              </div>
             </div>
             <div class="data-table-container">
               <table class="data-table">

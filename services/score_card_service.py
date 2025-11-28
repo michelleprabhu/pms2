@@ -92,19 +92,20 @@ def get_user_score_cards(user_id):
 
 def accept_score_card(score_card_id, user_id):
     """
-    Employee accepts the score card goals.
+    Employee accepts the score card goals - sends to HR for finalization.
     """
     score_card = ScoreCard.query.get(score_card_id)
     if not score_card:
         return None
     
-    # Update status
-    score_card.status = 'Accepted'
+    # Update status to pending HR finalization (not final yet)
+    score_card.status = 'pending_hr_finalization'
     
     # Add to history
     history = list(score_card.approval_history) if score_card.approval_history else []
     history.append({
-        'status': 'Accepted',
+        'status': 'pending_hr_finalization',
+        'action': 'employee_accepted',
         'user_id': user_id,
         'timestamp': datetime.utcnow().isoformat()
     })
@@ -112,6 +113,26 @@ def accept_score_card(score_card_id, user_id):
     score_card.updated_at = datetime.utcnow()
     
     db.session.commit()
+    
+    # Notify HR admins
+    try:
+        from services.notification_service import create_notification
+        from models.user import User
+        from models.role import Role
+        
+        hr_admin_role = Role.query.filter_by(name='HR Admin').first()
+        if hr_admin_role:
+            hr_admin_users = User.query.filter_by(role_id=hr_admin_role.id, deleted_at=None).all()
+            for hr_user in hr_admin_users:
+                create_notification(
+                    recipient_id=hr_user.id,
+                    message=f'Employee has accepted score card for {score_card.review_period.name if score_card.review_period else "Review Period"}. Please finalize.',
+                    entity_type='score_card',
+                    entity_id=score_card_id
+                )
+    except Exception as e:
+        print(f'Error creating notification: {e}')
+    
     return score_card
 
 

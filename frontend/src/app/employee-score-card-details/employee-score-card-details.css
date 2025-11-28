@@ -888,6 +888,17 @@
   animation: slideUp 0.3s ease-out;
 }
 
+.modal-container {
+  background: white;
+  border-radius: 8px;
+  width: 90%;
+  max-width: 600px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+  animation: slideUp 0.3s ease-out;
+}
+
 @keyframes slideUp {
   from {
     opacity: 0;
@@ -1052,6 +1063,82 @@
   background-color: #6d2431;
 }
 
+/* Acceptance Actions */
+.acceptance-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  background-color: #f8f9fa;
+  border-radius: 8px;
+  margin-bottom: 24px;
+  border: 1px solid #e5e5e5;
+}
+
+.acceptance-message {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #495057;
+  font-size: 14px;
+  flex: 1;
+}
+
+.acceptance-message i {
+  color: #8B2E3E;
+  font-size: 16px;
+}
+
+.btn-success {
+  padding: 10px 24px;
+  background-color: #16a34a;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.2s;
+}
+
+.btn-success:hover {
+  background-color: #15803d;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(22, 163, 74, 0.2);
+}
+
+.btn-success:active {
+  transform: translateY(0);
+}
+
+.btn-danger {
+  padding: 10px 24px;
+  background-color: #dc2626;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.2s;
+}
+
+.btn-danger:hover {
+  background-color: #b91c1c;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(220, 38, 38, 0.2);
+}
+
+.btn-danger:active {
+  transform: translateY(0);
+}
+
 @media (max-width: 768px) {
   .modal-container-responsive {
     width: 95%;
@@ -1060,5 +1147,20 @@
   
   .form-row {
     grid-template-columns: 1fr;
+  }
+
+  .acceptance-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .acceptance-message {
+    text-align: center;
+  }
+
+  .btn-success,
+  .btn-danger {
+    width: 100%;
+    justify-content: center;
   }
 }

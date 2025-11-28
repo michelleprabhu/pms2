@@ -2,7 +2,9 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { EvaluationService } from '../../services/evaluation.service';
+import { ReviewPeriodCheckModalComponent } from '../../components/review-period-check-modal/review-period-check-modal';
 
 interface Goal {
   id: number;
@@ -47,7 +49,7 @@ interface Value {
 @Component({
   selector: 'app-manager-evaluation-details',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ReviewPeriodCheckModalComponent],
   templateUrl: './manager-evaluation-details.html',
   styleUrls: ['./manager-evaluation-details.css']
 })
@@ -56,6 +58,8 @@ export class ManagerEvaluationDetailsComponent implements OnInit {
   activeTab: string = 'goals';
   evaluationId: number = 0;
   isLoading = false;
+  userName = '';
+  private apiUrl = 'http://localhost:5003/api';
 
   employeeInfo = {
     name: '',
@@ -64,27 +68,111 @@ export class ManagerEvaluationDetailsComponent implements OnInit {
     createdOn: ''
   };
 
+  // Score card weightages from backend
+  goalsWeightage: number = 0;
+  competenciesWeightage: number = 0;
+  valuesWeightage: number = 0;
+
   goals: Goal[] = [];
   competencies: Competency[] = [];
   values: Value[] = [];
 
+  // Review period check modal
+  showReviewPeriodModal: boolean = false;
+  reviewPeriodData: { name: string; endDate: string } | null = null;
+  periodId: number | null = null;
+
   constructor(
     private router: Router,
     private route: ActivatedRoute,
-    private evaluationService: EvaluationService
+    private evaluationService: EvaluationService,
+    private http: HttpClient
   ) { }
 
   ngOnInit() {
+    this.loadUserName();
     this.route.queryParams.subscribe(params => {
       if (params['id']) {
         this.evaluationId = +params['id'];
+        this.periodId = params['periodId'] ? +params['periodId'] : null;
         this.loadEvaluationData();
+      }
+    });
+  }
+
+  loadUserName() {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      this.userName = 'Manager';
+      return;
+    }
+
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`
+    });
+
+    this.http.get(`${this.apiUrl}/current-user`, { headers }).subscribe({
+      next: (user: any) => {
+        if (user.employee && user.employee.full_name) {
+          this.userName = user.employee.full_name;
+        } else if (user.username) {
+          this.userName = user.username;
+        } else if (user.email) {
+          this.userName = user.email.split('@')[0];
+        } else {
+          this.userName = 'Manager';
+        }
+      },
+      error: (err) => {
+        console.error('Failed to load user data:', err);
+        this.userName = 'Manager';
       }
     });
   }
 
   loadEvaluationData() {
     this.isLoading = true;
+    this.evaluationService.getEvaluation(this.evaluationId).subscribe({
+      next: (data: any) => {
+        // Check review period before allowing evaluation
+        if (data.review_period && data.review_period.end_date) {
+          const periodEnded = this.checkReviewPeriodEnded(data.review_period.end_date);
+          
+          if (!periodEnded) {
+            // Show modal instead of loading data
+            this.reviewPeriodData = {
+              name: data.review_period.period_name || 'Unknown',
+              endDate: data.review_period.end_date
+            };
+            this.showReviewPeriodModal = true;
+            this.isLoading = false;
+            return;
+          }
+        }
+        
+        // Proceed with loading evaluation data if period ended or no end date
+        this.mapData(data);
+        this.isLoading = false;
+      },
+      error: (err) => {
+        console.error('Failed to load evaluation data:', err);
+        this.isLoading = false;
+      }
+    });
+  }
+
+  checkReviewPeriodEnded(endDate: string): boolean {
+    if (!endDate) return true; // Allow if no end date (for testing)
+    const endDateObj = new Date(endDate);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0); // Reset time for date-only comparison
+    return endDateObj <= today;
+  }
+
+  onBypassConfirmed() {
+    this.showReviewPeriodModal = false;
+    this.isLoading = true;
+    // Reload evaluation data
     this.evaluationService.getEvaluation(this.evaluationId).subscribe({
       next: (data: any) => {
         this.mapData(data);
@@ -97,10 +185,34 @@ export class ManagerEvaluationDetailsComponent implements OnInit {
     });
   }
 
+  onModalCancelled() {
+    this.showReviewPeriodModal = false;
+    this.isLoading = false;
+    this.router.navigate(['/manager-evaluation'], { 
+      queryParams: this.periodId ? { periodId: this.periodId } : {} 
+    });
+  }
+
   mapData(data: any) {
+    // Extract weightages from score card
+    if (data.score_card) {
+      this.goalsWeightage = data.score_card.goals_weightage || 0;
+      this.competenciesWeightage = data.score_card.competencies_weightage || 0;
+      this.valuesWeightage = data.score_card.values_weightage || 0;
+    }
+
+    // Extract employee info from evaluation data
+    if (data.employee) {
+      this.employeeInfo.name = data.employee.full_name || 'Unknown';
+    }
+    
+    // Extract review period info
+    if (data.review_period) {
+      this.employeeInfo.reviewPeriod = data.review_period.period_name || 'N/A';
+    }
+    
     this.employeeInfo.status = data.evaluation.status;
-    this.employeeInfo.createdOn = data.evaluation.created_at;
-    // Note: Employee name and review period might need to be fetched from score card details or added to evaluation response
+    this.employeeInfo.createdOn = data.evaluation.created_at ? new Date(data.evaluation.created_at).toLocaleDateString() : 'N/A';
 
     // Map Goals
     this.goals = data.goals.map((g: any) => ({
@@ -233,6 +345,91 @@ export class ManagerEvaluationDetailsComponent implements OnInit {
       console.error('Error saving evaluation:', err);
       alert('Failed to save evaluation');
     }
+  }
+
+  // ============ SCORING CALCULATIONS ============
+
+  // Calculate individual goal score: (Rating / 5) × Goal Weight
+  // For manager view, use manager rating if available, otherwise employee rating
+  getGoalScore(goal: Goal): number {
+    const rating = goal.managerRating !== null ? goal.managerRating : goal.employeeRating;
+    if (!rating) return 0;
+    return (rating / 5) * goal.weight;
+  }
+
+  // Calculate total goals score (sum of all individual goal scores)
+  getTotalGoalsScore(): number {
+    return this.goals.reduce((sum, goal) => sum + this.getGoalScore(goal), 0);
+  }
+
+  // Calculate weight per competency (equal distribution)
+  getCompetencyWeight(): number {
+    if (this.competencies.length === 0) return 0;
+    return this.competenciesWeightage / this.competencies.length;
+  }
+
+  // Calculate individual competency score
+  getCompetencyScore(comp: Competency): number {
+    const rating = comp.managerRating !== null ? comp.managerRating : comp.employeeRating;
+    if (!rating) return 0;
+    const weight = this.getCompetencyWeight();
+    return (rating / 5) * weight;
+  }
+
+  // Calculate total competencies score
+  getTotalCompetenciesScore(): number {
+    return this.competencies.reduce((sum, comp) => sum + this.getCompetencyScore(comp), 0);
+  }
+
+  // Calculate weight per value (equal distribution)
+  getValueWeight(): number {
+    if (this.values.length === 0) return 0;
+    return this.valuesWeightage / this.values.length;
+  }
+
+  // Calculate individual value score
+  getValueScore(val: Value): number {
+    const rating = val.managerRating !== null ? val.managerRating : val.employeeRating;
+    if (!rating) return 0;
+    const weight = this.getValueWeight();
+    return (rating / 5) * weight;
+  }
+
+  // Calculate total values score
+  getTotalValuesScore(): number {
+    return this.values.reduce((sum, val) => sum + this.getValueScore(val), 0);
+  }
+
+  // Calculate final cumulative score
+  getFinalCumulativeScore(): number {
+    return this.getTotalGoalsScore() + 
+           this.getTotalCompetenciesScore() + 
+           this.getTotalValuesScore();
+  }
+
+  // Format score for display
+  formatScore(score: number): string {
+    return score.toFixed(2);
+  }
+
+  // Calculate percentage for display
+  getGoalsPercentage(): number {
+    if (this.goalsWeightage === 0) return 0;
+    return (this.getTotalGoalsScore() / this.goalsWeightage) * 100;
+  }
+
+  getCompetenciesPercentage(): number {
+    if (this.competenciesWeightage === 0) return 0;
+    return (this.getTotalCompetenciesScore() / this.competenciesWeightage) * 100;
+  }
+
+  getValuesPercentage(): number {
+    if (this.valuesWeightage === 0) return 0;
+    return (this.getTotalValuesScore() / this.valuesWeightage) * 100;
+  }
+
+  getFinalPercentage(): number {
+    return this.getFinalCumulativeScore();
   }
 
   signOut() {

@@ -124,42 +124,32 @@
               </div>
             </div>
 
-            <!-- Weightage Summary Card -->
+            <!-- Weightage Summary Card (Read-Only) -->
             <div class="weightage-summary-card">
               <h3 class="weightage-title">Performance Weightage Distribution</h3>
               
-              <div class="weightage-slider-row">
-                <span class="weightage-label">Goals:</span>
-                <input type="range" class="weightage-slider" 
-                       [(ngModel)]="weightages.goals" 
-                       (input)="onWeightageChange('goals')" 
-                       min="0" max="100" step="5" />
-                <span class="weightage-value">{{ weightages.goals }}%</span>
+              <div class="weightage-display-row">
+                <span class="weightage-display-label">Goals:</span>
+                <span class="weightage-display-percent">{{ weightages.goals }}%</span>
+                <div class="weightage-progress-container">
+                  <div class="weightage-progress-bar goals-bar" [style.width]="weightages.goals + '%'"></div>
+                </div>
               </div>
 
-              <div class="weightage-slider-row">
-                <span class="weightage-label">Competencies:</span>
-                <input type="range" class="weightage-slider" 
-                       [(ngModel)]="weightages.competencies" 
-                       (input)="onWeightageChange('competencies')" 
-                       min="0" max="100" step="5" />
-                <span class="weightage-value">{{ weightages.competencies }}%</span>
+              <div class="weightage-display-row">
+                <span class="weightage-display-label">Competencies:</span>
+                <span class="weightage-display-percent">{{ weightages.competencies }}%</span>
+                <div class="weightage-progress-container">
+                  <div class="weightage-progress-bar competencies-bar" [style.width]="weightages.competencies + '%'"></div>
+                </div>
               </div>
 
-              <div class="weightage-slider-row">
-                <span class="weightage-label">Values:</span>
-                <input type="range" class="weightage-slider" 
-                       [(ngModel)]="weightages.values" 
-                       (input)="onWeightageChange('values')" 
-                       min="0" max="100" step="5" />
-                <span class="weightage-value">{{ weightages.values }}%</span>
-              </div>
-
-              <div class="weightage-total">
-                Total: <strong [class.error]="getTotalWeightage() !== 100">
-                  {{ getTotalWeightage() }}%
-                </strong>
-                <span class="total-status" *ngIf="getTotalWeightage() === 100">✓</span>
+              <div class="weightage-display-row">
+                <span class="weightage-display-label">Values:</span>
+                <span class="weightage-display-percent">{{ weightages.values }}%</span>
+                <div class="weightage-progress-container">
+                  <div class="weightage-progress-bar values-bar" [style.width]="weightages.values + '%'"></div>
+                </div>
               </div>
             </div>
 

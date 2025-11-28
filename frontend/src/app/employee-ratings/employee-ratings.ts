@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 
 interface ReviewPeriod {
   id: number;
@@ -20,9 +21,10 @@ interface ReviewPeriod {
   templateUrl: './employee-ratings.html',
   styleUrls: ['./employee-ratings.css']
 })
-export class EmployeeRatingsComponent {
+export class EmployeeRatingsComponent implements OnInit {
   isSidebarCollapsed = false;
-  employeeName = 'Sarah Johnson';
+  employeeName = '';
+  private apiUrl = 'http://localhost:5003/api';
 
   completedReviewPeriods: ReviewPeriod[] = [
     { id: 1, name: 'Q4 2024', startDate: 'Oct 1, 2024', endDate: 'Dec 31, 2024', myRating: 4.0, managerRating: 4.2, hrRating: 4.3, overallRating: 4.2 },
@@ -32,7 +34,44 @@ export class EmployeeRatingsComponent {
     { id: 5, name: 'Annual 2023', startDate: 'Jan 1, 2023', endDate: 'Dec 31, 2023', myRating: 4.5, managerRating: 4.3, hrRating: 4.4, overallRating: 4.4 }
   ];
 
-  constructor(private router: Router) {}
+  constructor(
+    private router: Router,
+    private http: HttpClient
+  ) {}
+
+  ngOnInit() {
+    this.loadEmployeeName();
+  }
+
+  loadEmployeeName() {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      this.employeeName = 'Employee';
+      return;
+    }
+
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`
+    });
+
+    this.http.get(`${this.apiUrl}/current-user`, { headers }).subscribe({
+      next: (user: any) => {
+        if (user.employee && user.employee.full_name) {
+          this.employeeName = user.employee.full_name;
+        } else if (user.username) {
+          this.employeeName = user.username;
+        } else if (user.email) {
+          this.employeeName = user.email.split('@')[0];
+        } else {
+          this.employeeName = 'Employee';
+        }
+      },
+      error: (err) => {
+        console.error('Failed to load user data:', err);
+        this.employeeName = 'Employee';
+      }
+    });
+  }
 
   toggleSidebar() {
     this.isSidebarCollapsed = !this.isSidebarCollapsed;

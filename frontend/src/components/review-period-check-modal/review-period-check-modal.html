@@ -1,0 +1,33 @@
+<div class="modal-overlay" (click)="onCancel()">
+  <div class="modal-container-responsive" (click)="$event.stopPropagation()">
+    <div class="modal-header">
+      <h2 class="modal-title">Review Period Not Ended</h2>
+      <button class="btn-close" (click)="onCancel()">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="warning-message">
+        <div class="warning-icon">
+          <i class="fas fa-exclamation-triangle"></i>
+        </div>
+        <div class="warning-content">
+          <p class="warning-text">
+            The review period <strong>{{ reviewPeriod?.name || 'Unknown' }}</strong> has not ended yet.
+          </p>
+          <p class="warning-detail">
+            <strong>End Date:</strong> {{ formatDate(reviewPeriod?.endDate || '') }}
+          </p>
+          <p class="info-text">
+            Evaluations can only be done after the review period ends. This ensures accurate performance assessment based on the complete review period.
+          </p>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn-cancel" (click)="onCancel()">Cancel</button>
+      <button type="button" class="btn-bypass" (click)="onBypass()">Bypass for Testing</button>
+    </div>
+  </div>
+</div>
+

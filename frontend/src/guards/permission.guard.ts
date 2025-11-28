@@ -9,7 +9,12 @@ export class PermissionGuard implements CanActivate {
   private permissionService = inject(PermissionService);
   private router = inject(Router);
 
-  canActivate(route: ActivatedRouteSnapshot): boolean {
+  async canActivate(route: ActivatedRouteSnapshot): Promise<boolean> {
+    // Refresh permissions before checking (non-blocking - don't wait if it fails)
+    this.permissionService.refreshPermissions().catch(err => {
+      console.warn('[PermissionGuard] Failed to refresh permissions, using cached:', err);
+    });
+
     // Get required permissions from route data
     const requiredPermissions = route.data['permissions'] as string[] | string;
     

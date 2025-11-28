@@ -74,6 +74,29 @@ export class ScoreCardDetails implements OnInit {
     endDate: '',
     deadlineDate: ''
   };
+
+  // Add Competency Modal
+  showAddCompetencyModal: boolean = false;
+  selectedLibraryCompetency: string = '';
+  libraryCompetencies: any[] = [];
+  isLoadingLibraryCompetencies = false;
+
+  newCompetency = {
+    name: '',
+    description: '',
+    targetLevel: ''
+  };
+
+  // Add Value Modal
+  showAddValueModal: boolean = false;
+  selectedLibraryValue: string = '';
+  libraryValues: any[] = [];
+  isLoadingLibraryValues = false;
+
+  newValue = {
+    name: '',
+    description: ''
+  };
   goalsWeightage: number = 60;
   competenciesWeightage: number = 25;
   valuesWeightage: number = 15;
@@ -103,6 +126,9 @@ export class ScoreCardDetails implements OnInit {
       if (this.scoreCardId) {
         this.loadScoreCardDetails();
         this.loadGoals();
+        this.loadPlanningComments();
+        this.loadCompetencies();
+        this.loadValues();
       }
     });
   }
@@ -130,6 +156,12 @@ export class ScoreCardDetails implements OnInit {
           reviewPeriod: response.review_period?.period_name || 'N/A',
           status: response.status || 'planning'
         };
+
+        console.log('[Score Card Details] Loaded score card:', {
+          status: this.scoreCard.status,
+          employeeName: this.scoreCard.employeeName,
+          isPlanningPhase: this.isPlanningPhase()
+        });
 
         // Store employee info for display
         this.employeeInfo = response.employee;
@@ -225,9 +257,25 @@ export class ScoreCardDetails implements OnInit {
   }
 
   isPlanningPhase(): boolean {
-    if (!this.scoreCard) return false;
+    if (!this.scoreCard) {
+      console.log('[Planning Phase Check] No score card loaded');
+      return false;
+    }
     const planningStatuses = ['planning', 'Plan Started', 'Planning in Progress', 'Pending Employee Acceptance', 'pending_acceptance'];
-    return planningStatuses.includes(this.scoreCard.status);
+    const isPlanning = planningStatuses.includes(this.scoreCard.status);
+    console.log('[Planning Phase Check] Status:', this.scoreCard.status, 'Is Planning:', isPlanning);
+    return isPlanning;
+  }
+
+  isPendingHrReview(): boolean {
+    if (!this.scoreCard) return false;
+    // Shows finalize button when manager has sent for HR review or employee has accepted
+    return this.scoreCard.status === 'pending_hr_review' || this.scoreCard.status === 'pending_hr_finalization';
+  }
+
+  isPendingHrFinalization(): boolean {
+    if (!this.scoreCard) return false;
+    return this.scoreCard.status === 'pending_hr_finalization';
   }
 
   getGoalsByRole(role: 'HR' | 'Manager' | 'Employee'): Goal[] {
@@ -239,7 +287,24 @@ export class ScoreCardDetails implements OnInit {
   }
 
   canSendForAcceptance(): boolean {
-    return this.getTotalWeight() === this.goalsWeightage;
+    // Check if total goal weight equals goals weightage
+    // Note: Button is already inside *ngIf="isPlanningPhase()" so we don't need to check that again
+    const totalGoalWeight = this.getTotalWeight();
+    const goalsMatch = totalGoalWeight === this.goalsWeightage;
+    const totalWeightage = this.getTotalWeightage();
+    const totalWeightageValid = Math.abs(totalWeightage - 100) < 0.01; // Allow small floating point differences
+    
+    // Debug logging
+    console.log('canSendForAcceptance check:', {
+      totalGoalWeight,
+      goalsWeightage: this.goalsWeightage,
+      goalsMatch,
+      totalWeightage,
+      totalWeightageValid,
+      result: goalsMatch && totalWeightageValid
+    });
+    
+    return goalsMatch && totalWeightageValid;
   }
 
   getTotalWeightage(): number {
@@ -260,6 +325,34 @@ export class ScoreCardDetails implements OnInit {
     }
   }
 
+  finalizeScoreCard() {
+    if (!confirm('Are you sure you want to finalize this score card? This will complete the planning phase.')) {
+      return;
+    }
+
+    const token = localStorage.getItem('token');
+    if (!token) {
+      alert('Not authenticated');
+      return;
+    }
+
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    });
+
+    this.http.post(`${this.apiUrl}/score-cards/${this.scoreCardId}/finalize`, {}, { headers }).subscribe({
+      next: (response: any) => {
+        alert('Score card finalized successfully! Planning phase completed.');
+        this.loadScoreCardDetails(); // Reload to reflect status change
+      },
+      error: (err) => {
+        console.error('Failed to finalize score card:', err);
+        alert('Error: ' + (err.error?.error || 'Failed to finalize score card. Please try again.'));
+      }
+    });
+  }
+
   sendForEmployeeAcceptance() {
     if (!this.canSendForAcceptance()) {
       alert(`Total goal weight must equal ${this.goalsWeightage}%. Current: ${this.getTotalWeight()}%`);
@@ -273,10 +366,9 @@ export class ScoreCardDetails implements OnInit {
 
     this.http.post(`${this.apiUrl}/score-cards/${this.scoreCardId}/send-for-acceptance`, {}, { headers }).subscribe({
       next: (response: any) => {
-        if (this.scoreCard) {
-          this.scoreCard.status = 'Pending Employee Acceptance';
-        }
         alert('Score card sent for employee acceptance!');
+        // Reload score card to get updated status
+        this.loadScoreCardDetails();
       },
       error: (err) => {
         console.error('Failed to send for acceptance', err);
@@ -285,17 +377,116 @@ export class ScoreCardDetails implements OnInit {
     });
   }
 
-  addComment() {
-    if (this.newComment.trim()) {
-      this.planningComments.push({
-        id: this.planningComments.length + 1,
-        role: 'HR', // In a real app, get from current user
-        text: this.newComment.trim(),
-        timestamp: new Date()
-      });
-      this.newComment = '';
-      // In a real app, save to backend
+  loadPlanningComments() {
+    const token = localStorage.getItem('token');
+    if (!token || !this.scoreCardId) {
+      console.log('[Planning Comments] Missing token or scoreCardId');
+      return;
     }
+
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`
+    });
+
+    console.log('[Planning Comments] Loading comments for score card:', this.scoreCardId);
+    this.http.get(`${this.apiUrl}/score-cards/${this.scoreCardId}/comments`, { headers }).subscribe({
+      next: (comments: any) => {
+        console.log('[Planning Comments] API Response:', comments);
+        // Map API response to PlanningComment format
+        this.planningComments = (comments || []).map((c: any) => ({
+          id: c.id,
+          role: c.role || c.user?.role || 'HR',
+          text: c.text || c.comment_text,
+          timestamp: new Date(c.timestamp || c.created_at)
+        }));
+        console.log('[Planning Comments] Mapped comments:', this.planningComments);
+      },
+      error: (err) => {
+        console.error('[Planning Comments] Failed to load:', err);
+        console.error('[Planning Comments] Error details:', err.error);
+        // Keep empty array if error - don't break existing functionality
+        this.planningComments = [];
+      }
+    });
+  }
+
+  addComment() {
+    if (!this.newComment.trim() || !this.scoreCardId) return;
+
+    const token = localStorage.getItem('token');
+    if (!token) {
+      alert('Not authenticated');
+      return;
+    }
+
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    });
+
+    this.http.post(`${this.apiUrl}/score-cards/${this.scoreCardId}/comments`, {
+      text: this.newComment.trim()
+    }, { headers }).subscribe({
+      next: (response: any) => {
+        // Reload comments to get updated list with proper formatting
+        this.loadPlanningComments();
+        this.newComment = '';
+      },
+      error: (err) => {
+        console.error('Failed to add comment:', err);
+        alert('Error: ' + (err.error?.error || 'Failed to add comment'));
+      }
+    });
+  }
+
+  loadCompetencies() {
+    const token = localStorage.getItem('token');
+    if (!token || !this.scoreCardId) return;
+
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`
+    });
+
+    this.http.get(`${this.apiUrl}/score-cards/${this.scoreCardId}/competencies`, { headers }).subscribe({
+      next: (competencies: any) => {
+        // Map API response to Competency interface format
+        this.competencies = (competencies || []).map((c: any) => ({
+          name: c.name || '',
+          description: c.description || '',
+          minLevel: c.min_proficiency_level || c.library_item?.min_proficiency_level || 1,
+          maxLevel: c.max_proficiency_level || c.library_item?.max_proficiency_level || 5
+        }));
+      },
+      error: (err) => {
+        console.error('Failed to load competencies:', err);
+        // Keep empty array if error - don't break existing functionality
+        this.competencies = [];
+      }
+    });
+  }
+
+  loadValues() {
+    const token = localStorage.getItem('token');
+    if (!token || !this.scoreCardId) return;
+
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`
+    });
+
+    this.http.get(`${this.apiUrl}/score-cards/${this.scoreCardId}/values`, { headers }).subscribe({
+      next: (values: any) => {
+        // Map API response to Value interface format
+        this.values = (values || []).map((v: any) => ({
+          name: v.name || '',
+          description: v.description || ''
+        }));
+      },
+      error: (err) => {
+        console.error('Failed to load values:', err);
+        // Keep empty array if error - don't break existing functionality
+        this.values = [];
+      }
+    });
   }
 
   getRoleBadgeClass(role: string): string {
@@ -349,23 +540,72 @@ export class ScoreCardDetails implements OnInit {
   }
 
   acceptGoal(goal: Goal) {
-    // Accept individual goal - remove it from the list or mark as accepted
-    const index = this.goals.indexOf(goal);
-    if (index > -1) {
-      this.goals.splice(index, 1);
-      console.log('Goal accepted and removed:', goal.name);
-      // In a real app, save to backend
+    if (!confirm(`Are you sure you want to accept the goal "${goal.name}"?`)) {
+      return;
     }
+
+    const token = localStorage.getItem('token');
+    if (!token) {
+      alert('Not authenticated');
+      return;
+    }
+
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    });
+
+    // Update goal status to 'accepted'
+    this.http.put(`${this.apiUrl}/goals/${goal.id}`, {
+      status: 'accepted'
+    }, { headers }).subscribe({
+      next: (response: any) => {
+        alert(`Goal "${goal.name}" accepted successfully!`);
+        this.loadGoals(); // Reload goals to reflect status change
+        // Auto-add comment
+        const employeeName = this.scoreCard?.employeeName || 'employee';
+        this.addAutoComment('HR', `HR accepted goal for ${employeeName}: ${goal.name}`);
+      },
+      error: (err) => {
+        console.error('Failed to accept goal:', err);
+        alert('Error: ' + (err.error?.error || 'Failed to accept goal'));
+      }
+    });
   }
 
   rejectGoal(goal: Goal) {
-    // Reject individual goal - remove it from the list or mark as rejected
-    const index = this.goals.indexOf(goal);
-    if (index > -1) {
-      this.goals.splice(index, 1);
-      console.log('Goal rejected and removed:', goal.name);
-      // In a real app, save to backend
+    const reason = prompt(`Please provide a reason for rejecting the goal "${goal.name}":`);
+    if (!reason || !reason.trim()) {
+      return;
     }
+
+    const token = localStorage.getItem('token');
+    if (!token) {
+      alert('Not authenticated');
+      return;
+    }
+
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    });
+
+    // Update goal status to 'rejected'
+    this.http.put(`${this.apiUrl}/goals/${goal.id}`, {
+      status: 'rejected'
+    }, { headers }).subscribe({
+      next: (response: any) => {
+        alert(`Goal "${goal.name}" rejected.`);
+        this.loadGoals(); // Reload goals to reflect status change
+        // Auto-add comment
+        const employeeName = this.scoreCard?.employeeName || 'employee';
+        this.addAutoComment('HR', `HR rejected goal for ${employeeName}: ${goal.name}. Reason: ${reason}`);
+      },
+      error: (err) => {
+        console.error('Failed to reject goal:', err);
+        alert('Error: ' + (err.error?.error || 'Failed to reject goal'));
+      }
+    });
   }
 
   acceptScoreCard() {
@@ -385,7 +625,11 @@ export class ScoreCardDetails implements OnInit {
   }
 
   showAcceptRejectButtons(): boolean {
-    return this.scoreCardId === 1 && this.scoreCard?.status === 'Pending Employee Acceptance';
+    // Show accept/reject buttons for Manager and Employee goals when HR is viewing
+    // HR can approve/reject goals added by Manager or Employee
+    return this.isPlanningPhase() && this.goals.some(goal => 
+      goal.addedBy === 'Manager' || goal.addedBy === 'Employee'
+    );
   }
 
   openAddGoalModal() {
@@ -489,12 +733,247 @@ export class ScoreCardDetails implements OnInit {
           alert('Goal added successfully!');
           this.closeAddGoalModal();
           this.loadGoals(); // Reload goals list
+          // Auto-add comment with employee name
+          const employeeName = this.scoreCard?.employeeName || 'employee';
+          this.addAutoComment('HR', `HR added - goal for ${employeeName}: ${this.newGoal.name}`);
         },
         error: (err) => {
           console.error('Error adding goal:', err);
           alert(err.error?.error || 'Failed to add goal. Please try again.');
         }
       });
+  }
+
+  // Competency Modal Methods
+  openAddCompetencyModal() {
+    this.showAddCompetencyModal = true;
+    this.loadLibraryCompetencies();
+    this.resetCompetencyForm();
+  }
+
+  closeAddCompetencyModal() {
+    this.showAddCompetencyModal = false;
+    this.resetCompetencyForm();
+  }
+
+  resetCompetencyForm() {
+    this.newCompetency = {
+      name: '',
+      description: '',
+      targetLevel: ''
+    };
+    this.selectedLibraryCompetency = '';
+  }
+
+  loadLibraryCompetencies() {
+    const token = localStorage.getItem('token');
+    if (!token) return;
+
+    this.isLoadingLibraryCompetencies = true;
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`
+    });
+
+    this.http.get(`${this.apiUrl}/competencies-library`, { headers }).subscribe({
+      next: (response: any) => {
+        this.libraryCompetencies = response.competencies || [];
+        this.isLoadingLibraryCompetencies = false;
+      },
+      error: (err) => {
+        console.error('Failed to load library competencies:', err);
+        this.libraryCompetencies = [];
+        this.isLoadingLibraryCompetencies = false;
+      }
+    });
+  }
+
+  onLibraryCompetencySelected() {
+    if (this.selectedLibraryCompetency) {
+      const comp = this.libraryCompetencies.find(c => c.id === +this.selectedLibraryCompetency);
+      if (comp) {
+        this.newCompetency.name = comp.competency_name || comp.name;
+        this.newCompetency.description = comp.description || '';
+        this.newCompetency.targetLevel = comp.target_level || '';
+      }
+    } else {
+      this.resetCompetencyForm();
+    }
+  }
+
+  addCompetency() {
+    if (!this.newCompetency.name) {
+      alert('Please fill in competency name');
+      return;
+    }
+
+    if (!this.scoreCardId) {
+      alert('No score card ID found');
+      return;
+    }
+
+    const token = localStorage.getItem('token');
+    if (!token) {
+      alert('Not authenticated');
+      return;
+    }
+
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    });
+
+    const payload: any = {
+      name: this.newCompetency.name,
+      description: this.newCompetency.description || null,
+      target_level: this.newCompetency.targetLevel || null
+    };
+
+    if (this.selectedLibraryCompetency) {
+      payload.library_id = parseInt(this.selectedLibraryCompetency);
+    }
+
+    this.http.post(`${this.apiUrl}/score-cards/${this.scoreCardId}/competencies`, payload, { headers })
+      .subscribe({
+        next: (response: any) => {
+          alert('Competency added successfully!');
+          this.closeAddCompetencyModal();
+          this.loadCompetencies(); // Reload competencies list
+          // Auto-add comment with employee name
+          const employeeName = this.scoreCard?.employeeName || 'employee';
+          this.addAutoComment('HR', `HR added - competency for ${employeeName}: ${this.newCompetency.name}`);
+        },
+        error: (err) => {
+          console.error('Error adding competency:', err);
+          alert(err.error?.error || 'Failed to add competency. Please try again.');
+        }
+      });
+  }
+
+  // Value Modal Methods
+  openAddValueModal() {
+    this.showAddValueModal = true;
+    this.loadLibraryValues();
+    this.resetValueForm();
+  }
+
+  closeAddValueModal() {
+    this.showAddValueModal = false;
+    this.resetValueForm();
+  }
+
+  resetValueForm() {
+    this.newValue = {
+      name: '',
+      description: ''
+    };
+    this.selectedLibraryValue = '';
+  }
+
+  loadLibraryValues() {
+    const token = localStorage.getItem('token');
+    if (!token) return;
+
+    this.isLoadingLibraryValues = true;
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`
+    });
+
+    this.http.get(`${this.apiUrl}/values-library`, { headers }).subscribe({
+      next: (response: any) => {
+        this.libraryValues = response.values || [];
+        this.isLoadingLibraryValues = false;
+      },
+      error: (err) => {
+        console.error('Failed to load library values:', err);
+        this.libraryValues = [];
+        this.isLoadingLibraryValues = false;
+      }
+    });
+  }
+
+  onLibraryValueSelected() {
+    if (this.selectedLibraryValue) {
+      const val = this.libraryValues.find(v => v.id === +this.selectedLibraryValue);
+      if (val) {
+        this.newValue.name = val.value_name || val.name;
+        this.newValue.description = val.description || '';
+      }
+    } else {
+      this.resetValueForm();
+    }
+  }
+
+  addValue() {
+    if (!this.newValue.name) {
+      alert('Please fill in value name');
+      return;
+    }
+
+    if (!this.scoreCardId) {
+      alert('No score card ID found');
+      return;
+    }
+
+    const token = localStorage.getItem('token');
+    if (!token) {
+      alert('Not authenticated');
+      return;
+    }
+
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    });
+
+    const payload: any = {
+      name: this.newValue.name,
+      description: this.newValue.description || null
+    };
+
+    if (this.selectedLibraryValue) {
+      payload.library_id = parseInt(this.selectedLibraryValue);
+    }
+
+    this.http.post(`${this.apiUrl}/score-cards/${this.scoreCardId}/values`, payload, { headers })
+      .subscribe({
+        next: (response: any) => {
+          alert('Value added successfully!');
+          this.closeAddValueModal();
+          this.loadValues(); // Reload values list
+          // Auto-add comment with employee name
+          const employeeName = this.scoreCard?.employeeName || 'employee';
+          this.addAutoComment('HR', `HR added - value for ${employeeName}: ${this.newValue.name}`);
+        },
+        error: (err) => {
+          console.error('Error adding value:', err);
+          alert(err.error?.error || 'Failed to add value. Please try again.');
+        }
+      });
+  }
+
+  // Helper method to auto-add comments
+  addAutoComment(role: string, text: string) {
+    if (!this.scoreCardId) return;
+
+    const token = localStorage.getItem('token');
+    if (!token) return;
+
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    });
+
+    this.http.post(`${this.apiUrl}/score-cards/${this.scoreCardId}/comments`, {
+      text: text
+    }, { headers }).subscribe({
+      next: () => {
+        this.loadPlanningComments(); // Reload comments
+      },
+      error: (err) => {
+        console.error('Failed to add auto-comment:', err);
+        // Don't show error to user - this is a background operation
+      }
+    });
   }
 
   signOut() {

@@ -29,26 +29,54 @@ def get_manager_evaluations(manager_id):
     return [e.to_dict() for e in evaluations]
 
 def get_all_evaluations(period_id=None):
-    """Fetches all evaluations, optionally filtered by review period, with employee info"""
+    """
+    Fetches all evaluations, optionally filtered by review period.
+    Only includes evaluations for score cards with status = 'accepted' (plan finalized).
+    Includes employee information and role/type.
+    """
     from models.employee import Employee
+    from models.user import User
+    from models.role import Role
     from sqlalchemy.orm import joinedload
     
-    query = Evaluation.query.join(ScoreCard).options(joinedload(Evaluation.score_card).joinedload(ScoreCard.employee))
+    # Only include evaluations for score cards that are finalized (accepted)
+    # Status can be 'finalized', 'accepted', 'Accepted', or 'active' (all indicate plan is finalized)
+    from sqlalchemy import or_
+    query = Evaluation.query.join(ScoreCard).filter(
+        or_(
+            ScoreCard.status == 'finalized',  # New: HR finalized score cards
+            ScoreCard.status == 'accepted',
+            ScoreCard.status == 'Accepted',
+            ScoreCard.status == 'active'
+        ),
+        ScoreCard.deleted_at.is_(None)
+    ).options(
+        joinedload(Evaluation.score_card).joinedload(ScoreCard.employee)
+    )
+    
     if period_id:
         query = query.filter(ScoreCard.review_period_id == period_id)
+    
     evaluations = query.all()
     
     result = []
     for e in evaluations:
         eval_dict = e.to_dict()
-        # Add employee information
+        # Add employee information including role
         if e.score_card and e.score_card.employee:
             emp = e.score_card.employee
+            # Get employee's role from user relationship
+            user_role = None
+            if emp.user:
+                if emp.user.role:
+                    user_role = emp.user.role.role_name
+            
             eval_dict['employee'] = {
                 'id': emp.id,
                 'employee_id': emp.employee_id,
                 'full_name': emp.full_name,
-                'email': emp.email
+                'email': emp.email,
+                'role': user_role  # Add role/type
             }
         result.append(eval_dict)
     
@@ -112,6 +140,15 @@ def get_evaluation(evaluation_id):
         'competencies': [r.to_dict() for r in evaluation.competency_ratings],
         'values': [r.to_dict() for r in evaluation.value_ratings]
     }
+    
+    # Add score card weightages (critical for score calculations!)
+    if evaluation.score_card:
+        result['score_card'] = {
+            'id': evaluation.score_card.id,
+            'goals_weightage': evaluation.score_card.goals_weightage,
+            'competencies_weightage': evaluation.score_card.competencies_weightage,
+            'values_weightage': evaluation.score_card.values_weightage
+        }
     
     # Add employee information
     if evaluation.score_card and evaluation.score_card.employee:

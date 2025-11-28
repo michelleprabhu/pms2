@@ -18,6 +18,7 @@ interface Evaluation {
     employee_id: string;
     full_name: string;
     email: string;
+    role?: string;
   };
 }
 

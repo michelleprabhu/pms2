@@ -3,6 +3,7 @@ from flask_cors import CORS
 from extensions import db, migrate
 from constants.roles import RoleID
 import os
+from datetime import datetime
 from dotenv import load_dotenv
 load_dotenv()
 
@@ -952,6 +953,7 @@ def register_routes(app):
     def create_employee_route():
         """Create a new employee (HR Admin only)"""
         from services.employee_service import create_employee
+        from services.user_service import update_user
         
         data = request.get_json()
         if not data:
@@ -991,6 +993,18 @@ def register_routes(app):
                 salary_grade=data.get('salary_grade'),
                 created_by=current_user_id
             )
+            
+            # Link user to employee if user_id is provided
+            user_id = data.get('user_id')
+            if user_id:
+                try:
+                    user_id_int = int(user_id) if isinstance(user_id, str) else user_id
+                    update_user(user_id_int, employee_id=employee.id)
+                    print(f"Successfully linked user {user_id_int} to employee {employee.id}")
+                except Exception as e:
+                    # Log error but don't fail employee creation
+                    print(f"Warning: Failed to link user {user_id} to employee {employee.id}: {str(e)}")
+            
             return jsonify(employee.to_dict()), 201
         except ValueError as e:
             return jsonify({'error': str(e)}), 400
@@ -1042,6 +1056,7 @@ def register_routes(app):
     def update_employee_route(employee_id):
         """Update an employee (HR Admin only)"""
         from services.employee_service import update_employee, get_employee_by_id
+        from services.user_service import update_user
         
         data = request.get_json()
         if not data:
@@ -1077,6 +1092,44 @@ def register_routes(app):
             )
             if not employee:
                 return jsonify({'error': 'Employee not found'}), 404
+            
+            # Handle user linking/unlinking
+            user_id = data.get('user_id')
+            if user_id is not None:
+                try:
+                    user_id_int = int(user_id) if isinstance(user_id, str) else user_id
+                    # If user_id is provided, link it to this employee
+                    # If user_id is empty string or 0, unlink any existing user
+                    if user_id_int:
+                        # Check if user is already linked to a different employee
+                        from models.user import User
+                        target_user = User.query.filter_by(id=user_id_int, deleted_at=None).first()
+                        if target_user:
+                            if target_user.employee_id and target_user.employee_id != employee.id:
+                                # User is linked to a different employee - warn but allow override
+                                other_emp = Employee.query.get(target_user.employee_id)
+                                print(f"Warning: User {user_id_int} is already linked to employee {other_emp.employee_id if other_emp else 'unknown'}")
+                                print(f"  Overriding link to employee {employee.id}")
+                            
+                            # Check if employee already has a different user linked
+                            existing_linked_user = User.query.filter_by(employee_id=employee.id, deleted_at=None).first()
+                            if existing_linked_user and existing_linked_user.id != user_id_int:
+                                print(f"Warning: Employee {employee.id} is already linked to user {existing_linked_user.id}")
+                                print(f"  Replacing link with user {user_id_int}")
+                            
+                            update_user(user_id_int, employee_id=employee.id)
+                            print(f"Successfully linked user {user_id_int} to employee {employee.id}")
+                    else:
+                        # Unlink: find any user linked to this employee and unlink them
+                        from models.user import User
+                        linked_user = User.query.filter_by(employee_id=employee.id, deleted_at=None).first()
+                        if linked_user:
+                            update_user(linked_user.id, employee_id=None)
+                            print(f"Unlinked user {linked_user.id} from employee {employee.id}")
+                except Exception as e:
+                    # Log error but don't fail employee update
+                    print(f"Warning: Failed to link/unlink user for employee {employee_id}: {str(e)}")
+            
             return jsonify(employee.to_dict()), 200
         except ValueError as e:
             return jsonify({'error': str(e)}), 400
@@ -1829,17 +1882,37 @@ def register_routes(app):
         print(f"[DEBUG] Extracted user_id: {user_id}")
         print(f"[DEBUG] Extracted role_name: {role_name}")
         
-        # Map role name to simplified role for added_by_role field
-        role_mapping = {
-            'HR Admin': 'HR',
-            'HR': 'HR',
-            'Manager': 'Manager',
-            'Employee': 'Employee'
-        }
-        added_by_role = role_mapping.get(role_name, 'Employee')
+        # Use added_by_role from payload if provided, otherwise determine from JWT role
+        if data.get('added_by_role'):
+            # Validate the provided role is valid
+            valid_roles = ['HR', 'Manager', 'Employee']
+            provided_role = data.get('added_by_role')
+            if provided_role in valid_roles:
+                added_by_role = provided_role
+                print(f"[DEBUG] Using added_by_role from payload: {added_by_role}")
+            else:
+                # Invalid role provided, fall back to JWT role
+                role_mapping = {
+                    'HR Admin': 'HR',
+                    'HR': 'HR',
+                    'Manager': 'Manager',
+                    'Employee': 'Employee'
+                }
+                added_by_role = role_mapping.get(role_name, 'Employee')
+                print(f"[DEBUG] Invalid role '{provided_role}' in payload, using JWT role: {added_by_role}")
+        else:
+            # No added_by_role in payload, determine from JWT role
+            role_mapping = {
+                'HR Admin': 'HR',
+                'HR': 'HR',
+                'Manager': 'Manager',
+                'Employee': 'Employee'
+            }
+            added_by_role = role_mapping.get(role_name, 'Employee')
+            print(f"[DEBUG] No added_by_role in payload, using JWT role: {added_by_role}")
         
-        # Debug: log the role mapping
-        print(f"[DEBUG] JWT role={role_name}, mapped to added_by_role={added_by_role}")
+        # Debug: log the final role
+        print(f"[DEBUG] Final added_by_role={added_by_role}")
         
         # Validate total weight doesn't exceed goals_weightage
         existing_goals = Goal.query.filter_by(
@@ -1932,6 +2005,14 @@ def register_routes(app):
             goal.success_criteria = data['success_criteria']
         if 'status' in data:
             goal.status = data['status']
+        
+        # Update added_by_role if provided in payload
+        if 'added_by_role' in data:
+            valid_roles = ['HR', 'Manager', 'Employee']
+            provided_role = data['added_by_role']
+            if provided_role in valid_roles:
+                goal.added_by_role = provided_role
+            # If invalid role provided, keep existing value (don't update)
         
         # Update weight with validation
         if 'weight' in data:
@@ -2173,12 +2254,265 @@ def register_routes(app):
         score_card.updated_by = request.user['user_id']
         db.session.commit()
         
-        # TODO: Create notification for employee
+        # Create notification for employee
+        try:
+            from services.notification_service import create_notification
+            employee_user_id = score_card.employee.user_id if score_card.employee else None
+            if employee_user_id:
+                create_notification(
+                    recipient_id=employee_user_id,
+                    message=f'Your score card for {score_card.review_period.name if score_card.review_period else "Review Period"} has been sent for your acceptance.',
+                    entity_type='score_card',
+                    entity_id=score_card_id
+                )
+        except Exception as e:
+            # Log error but don't fail the request
+            print(f'Error creating notification: {e}')
         
         return jsonify({
             'message': 'Score card sent for employee acceptance',
             'score_card_id': score_card_id,
             'status': 'pending_acceptance'
+        }), 200
+
+    @app.route('/api/score-cards/<int:score_card_id>/manager-save-and-notify-hr', methods=['POST'])
+    @authenticate_token
+    @role_required('Manager')
+    @permission_required('send_score_card_acceptance')
+    def manager_save_and_notify_hr(score_card_id):
+        """Manager saves their own score card and notifies HR for review"""
+        
+        score_card = ScoreCard.query.get(score_card_id)
+        if not score_card:
+            return jsonify({'error': 'Score card not found'}), 404
+        
+        # Validate total goal weights = goals_weightage
+        goals = Goal.query.filter_by(
+            score_card_id=score_card_id,
+            deleted_at=None
+        ).all()
+        
+        total_goal_weight = sum(g.weight for g in goals)
+        
+        if total_goal_weight != score_card.goals_weightage:
+            return jsonify({
+                'error': f'Total goal weight must equal {score_card.goals_weightage}%. Current: {total_goal_weight}%',
+                'required': score_card.goals_weightage,
+                'current': total_goal_weight
+            }), 400
+        
+        # Update status to pending HR review
+        score_card.status = 'pending_hr_review'
+        score_card.updated_by = request.user['user_id']
+        db.session.commit()
+        
+        # Create notification for HR Admin users
+        try:
+            from services.notification_service import create_notification
+            from models.user import User
+            from models.role import Role
+            
+            # Get all HR Admin users
+            hr_admin_role = Role.query.filter_by(name='HR Admin').first()
+            if hr_admin_role:
+                hr_admin_users = User.query.filter_by(role_id=hr_admin_role.id, deleted_at=None).all()
+                for hr_user in hr_admin_users:
+                    create_notification(
+                        recipient_id=hr_user.id,
+                        message=f'Manager has completed their score card for {score_card.review_period.name if score_card.review_period else "Review Period"}. Please review.',
+                        entity_type='score_card',
+                        entity_id=score_card_id
+                    )
+        except Exception as e:
+            # Log error but don't fail the request
+            print(f'Error creating notification: {e}')
+        
+        return jsonify({
+            'message': 'Score card saved and notification sent to HR for review',
+            'score_card_id': score_card_id,
+            'status': 'pending_hr_review'
+        }), 200
+
+    @app.route('/api/score-cards/<int:score_card_id>/manager-save-and-notify-employee', methods=['POST'])
+    @authenticate_token
+    @role_required('Manager')
+    @permission_required('send_score_card_acceptance')
+    def manager_save_and_notify_employee(score_card_id):
+        """Manager saves team member's score card and notifies employee"""
+        
+        score_card = ScoreCard.query.get(score_card_id)
+        if not score_card:
+            return jsonify({'error': 'Score card not found'}), 404
+        
+        # Validate total goal weights = goals_weightage
+        goals = Goal.query.filter_by(
+            score_card_id=score_card_id,
+            deleted_at=None
+        ).all()
+        
+        total_goal_weight = sum(g.weight for g in goals)
+        
+        if total_goal_weight != score_card.goals_weightage:
+            return jsonify({
+                'error': f'Total goal weight must equal {score_card.goals_weightage}%. Current: {total_goal_weight}%',
+                'required': score_card.goals_weightage,
+                'current': total_goal_weight
+            }), 400
+        
+        # Update status to pending acceptance
+        score_card.status = 'pending_acceptance'
+        score_card.updated_by = request.user['user_id']
+        db.session.commit()
+        
+        # Create notification for employee
+        try:
+            from services.notification_service import create_notification
+            employee_user_id = score_card.employee.user_id if score_card.employee else None
+            if employee_user_id:
+                create_notification(
+                    recipient_id=employee_user_id,
+                    message=f'Your score card for {score_card.review_period.name if score_card.review_period else "Review Period"} has been updated by your manager. Please review.',
+                    entity_type='score_card',
+                    entity_id=score_card_id
+                )
+        except Exception as e:
+            # Log error but don't fail the request
+            print(f'Error creating notification: {e}')
+        
+        return jsonify({
+            'message': 'Score card saved and notification sent to employee',
+            'score_card_id': score_card_id,
+            'status': 'pending_acceptance'
+        }), 200
+
+    @app.route('/api/score-cards/<int:score_card_id>/employee-save-and-notify-manager', methods=['POST'])
+    @authenticate_token
+    @role_required('Employee')
+    @permission_required('send_score_card_acceptance')
+    def employee_save_and_notify_manager(score_card_id):
+        """Employee saves their score card and notifies manager for review"""
+        
+        score_card = ScoreCard.query.get(score_card_id)
+        if not score_card:
+            return jsonify({'error': 'Score card not found'}), 404
+        
+        # Validate total goal weights = goals_weightage
+        goals = Goal.query.filter_by(
+            score_card_id=score_card_id,
+            deleted_at=None
+        ).all()
+        
+        total_goal_weight = sum(g.weight for g in goals)
+        
+        if total_goal_weight != score_card.goals_weightage:
+            return jsonify({
+                'error': f'Total goal weight must equal {score_card.goals_weightage}%. Current: {total_goal_weight}%',
+                'required': score_card.goals_weightage,
+                'current': total_goal_weight
+            }), 400
+        
+        # Update status to pending manager review
+        score_card.status = 'pending_manager_review'
+        score_card.updated_by = request.user['user_id']
+        db.session.commit()
+        
+        # Create notification for manager
+        try:
+            from services.notification_service import create_notification
+            manager_user_id = None
+            if score_card.employee and score_card.employee.reporting_manager:
+                manager_user_id = score_card.employee.reporting_manager.user_id if score_card.employee.reporting_manager.user else None
+            
+            if manager_user_id:
+                create_notification(
+                    recipient_id=manager_user_id,
+                    message=f'Employee has completed their score card for {score_card.review_period.name if score_card.review_period else "Review Period"}. Please review.',
+                    entity_type='score_card',
+                    entity_id=score_card_id
+                )
+        except Exception as e:
+            # Log error but don't fail the request
+            print(f'Error creating notification: {e}')
+        
+        return jsonify({
+            'message': 'Score card saved and notification sent to manager',
+            'score_card_id': score_card_id,
+            'status': 'pending_manager_review'
+        }), 200
+
+    @app.route('/api/score-cards/<int:score_card_id>/finalize', methods=['POST'])
+    @authenticate_token
+    @role_required('HR Admin')
+    @permission_required('send_score_card_acceptance')
+    def finalize_score_card(score_card_id):
+        """HR finalizes score card after manager review or employee acceptance, completing planning phase"""
+        
+        score_card = ScoreCard.query.get(score_card_id)
+        if not score_card:
+            return jsonify({'error': 'Score card not found'}), 404
+        
+        # Accept both manager review and employee acceptance statuses
+        valid_statuses = ['pending_hr_review', 'pending_hr_finalization']
+        if score_card.status not in valid_statuses:
+            return jsonify({
+                'error': f'Score card status must be pending_hr_review or pending_hr_finalization to finalize. Current status: {score_card.status}'
+            }), 400
+        
+        # Update status to finalized
+        score_card.status = 'finalized'
+        score_card.updated_by = request.user['user_id']
+        
+        # Add to approval history
+        history = list(score_card.approval_history) if score_card.approval_history else []
+        history.append({
+            'status': 'finalized',
+            'action': 'hr_finalized',
+            'user_id': request.user['user_id'],
+            'timestamp': datetime.utcnow().isoformat()
+        })
+        score_card.approval_history = history
+        
+        db.session.commit()
+        
+        # Auto-initialize evaluation after finalization
+        evaluation_created = False
+        try:
+            from services.evaluation_service import initialize_evaluation
+            evaluation, error = initialize_evaluation(score_card_id)
+            if error:
+                print(f'Warning: Could not initialize evaluation: {error}')
+            else:
+                evaluation_created = True
+                print(f'Evaluation auto-initialized for score card {score_card_id}')
+        except Exception as e:
+            print(f'Error initializing evaluation: {e}')
+            # Don't fail the finalization, just log the error
+        
+        # Create notification for employee that their score card has been finalized
+        try:
+            from services.notification_service import create_notification
+            employee_user_id = score_card.employee.user_id if score_card.employee else None
+            if employee_user_id:
+                message = f'Your score card for {score_card.review_period.name if score_card.review_period else "Review Period"} has been finalized by HR. '
+                if evaluation_created:
+                    message += 'You can now begin your self-evaluation.'
+                else:
+                    message += 'Planning is complete.'
+                create_notification(
+                    recipient_id=employee_user_id,
+                    message=message,
+                    entity_type='score_card',
+                    entity_id=score_card_id
+                )
+        except Exception as e:
+            # Log error but don't fail the request
+            print(f'Error creating notification: {e}')
+        
+        return jsonify({
+            'message': 'Score card finalized successfully. Planning phase completed.',
+            'score_card_id': score_card_id,
+            'status': 'finalized',
+            'evaluation_initialized': evaluation_created
         }), 200
 
     # Permission Management Routes

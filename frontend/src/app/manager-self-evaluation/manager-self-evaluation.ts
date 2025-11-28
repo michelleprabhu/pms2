@@ -22,7 +22,7 @@ interface ReviewPeriod {
 })
 export class ManagerSelfEvaluationComponent implements OnInit {
   isSidebarCollapsed = false;
-  employeeName = 'Michael Chen';
+  employeeName = '';
   isLoading = false;
   private apiUrl = 'http://localhost:5003/api';
 
@@ -36,7 +36,38 @@ export class ManagerSelfEvaluationComponent implements OnInit {
   ) {}
 
   ngOnInit() {
+    this.loadEmployeeName();
     this.loadScoreCards();
+  }
+
+  loadEmployeeName() {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      this.employeeName = 'Manager';
+      return;
+    }
+
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`
+    });
+
+    this.http.get(`${this.apiUrl}/current-user`, { headers }).subscribe({
+      next: (user: any) => {
+        if (user.employee && user.employee.full_name) {
+          this.employeeName = user.employee.full_name;
+        } else if (user.username) {
+          this.employeeName = user.username;
+        } else if (user.email) {
+          this.employeeName = user.email.split('@')[0];
+        } else {
+          this.employeeName = 'Manager';
+        }
+      },
+      error: (err) => {
+        console.error('Failed to load user data:', err);
+        this.employeeName = 'Manager';
+      }
+    });
   }
 
   loadScoreCards() {

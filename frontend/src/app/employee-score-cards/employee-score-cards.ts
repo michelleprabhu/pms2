@@ -39,15 +39,55 @@ export class EmployeeScoreCardsComponent implements OnInit {
   }
 
   loadEmployeeName() {
-    const userStr = localStorage.getItem('user');
-    if (userStr) {
-      try {
-        const user = JSON.parse(userStr);
-        this.employeeName = user.username || user.email || 'Employee';
-      } catch (e) {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      // Fallback to localStorage
+      const userStr = localStorage.getItem('user');
+      if (userStr) {
+        try {
+          const user = JSON.parse(userStr);
+          this.employeeName = user.username || user.email || 'Employee';
+        } catch (e) {
+          this.employeeName = 'Employee';
+        }
+      } else {
         this.employeeName = 'Employee';
       }
+      return;
     }
+
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`
+    });
+
+    this.http.get(`${this.apiUrl}/current-user`, { headers }).subscribe({
+      next: (user: any) => {
+        if (user.employee && user.employee.full_name) {
+          this.employeeName = user.employee.full_name;
+        } else if (user.username) {
+          this.employeeName = user.username;
+        } else if (user.email) {
+          this.employeeName = user.email.split('@')[0];
+        } else {
+          this.employeeName = 'Employee';
+        }
+      },
+      error: (err) => {
+        console.error('Failed to load user data:', err);
+        // Fallback to localStorage
+        const userStr = localStorage.getItem('user');
+        if (userStr) {
+          try {
+            const user = JSON.parse(userStr);
+            this.employeeName = user.username || user.email || 'Employee';
+          } catch (e) {
+            this.employeeName = 'Employee';
+          }
+        } else {
+          this.employeeName = 'Employee';
+        }
+      }
+    });
   }
 
   loadScoreCards() {

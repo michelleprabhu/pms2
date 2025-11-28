@@ -378,30 +378,8 @@ export class ManagerMyProfileComponent implements OnInit {
       });
   }
 
-  onWeightageChange(changedField: 'goals' | 'competencies' | 'values') {
-    const total = this.weightages.goals + this.weightages.competencies + this.weightages.values;
-    
-    if (total !== 100) {
-      const changedValue = this.weightages[changedField];
-      const remaining = 100 - changedValue;
-      
-      const otherFields = Object.keys(this.weightages).filter(k => k !== changedField) as ('goals' | 'competencies' | 'values')[];
-      const otherTotal = otherFields.reduce((sum, k) => sum + this.weightages[k], 0);
-      
-      if (otherTotal > 0) {
-        otherFields.forEach(field => {
-          const proportion = this.weightages[field] / otherTotal;
-          this.weightages[field] = Math.round(remaining * proportion / 5) * 5;
-        });
-      }
-    }
-    
-    console.log('Weightages auto-saved:', this.weightages);
-  }
-
-  getTotalWeightage(): number {
-    return this.weightages.goals + this.weightages.competencies + this.weightages.values;
-  }
+  // Removed onWeightageChange - Managers cannot edit category weightages (HR-set only)
+  // Individual goal weights can be edited in the goals table, but not category percentages
 
   signOut() {
     localStorage.removeItem('token');

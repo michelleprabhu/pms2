@@ -929,7 +929,60 @@ textarea.form-control {
   padding: 0 16px;
 }
 
-/* Weightage Sliders */
+/* Read-only weightage display (managers cannot edit category weightages) */
+.weightage-display-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.weightage-display-row:last-child {
+  margin-bottom: 0;
+}
+
+.weightage-display-label {
+  width: 110px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #374151;
+}
+
+.weightage-display-percent {
+  width: 45px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
+  color: #1a1a1a;
+}
+
+.weightage-progress-container {
+  flex: 1;
+  height: 18px;
+  background-color: #f3f4f6;
+  border-radius: 9px;
+  overflow: hidden;
+  margin-left: 12px;
+}
+
+.weightage-progress-bar {
+  height: 100%;
+  border-radius: 9px;
+  transition: width 0.3s ease;
+}
+
+.weightage-progress-bar.goals-bar {
+  background-color: #8B2E3E;
+}
+
+.weightage-progress-bar.competencies-bar {
+  background-color: #8B2E3E;
+}
+
+.weightage-progress-bar.values-bar {
+  background-color: #8B2E3E;
+}
+
+/* Old Weightage Sliders - kept for reference but not used */
 .weightage-slider-row {
   display: grid;
   grid-template-columns: 120px 1fr 70px;

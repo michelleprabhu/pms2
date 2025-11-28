@@ -5,9 +5,38 @@ import { Injectable } from '@angular/core';
 })
 export class PermissionService {
   private userPermissions: string[] = [];
+  private refreshInterval: any = null;
 
   constructor() {
     this.loadPermissionsFromStorage();
+    this.startPeriodicRefresh();
+  }
+
+  /**
+   * Start periodic refresh of permissions (every 5 minutes)
+   */
+  private startPeriodicRefresh(): void {
+    // Clear any existing interval
+    if (this.refreshInterval) {
+      clearInterval(this.refreshInterval);
+    }
+
+    // Refresh permissions every 5 minutes
+    this.refreshInterval = setInterval(() => {
+      this.refreshPermissions().catch(err => {
+        console.error('[PermissionService] Error refreshing permissions:', err);
+      });
+    }, 5 * 60 * 1000); // 5 minutes
+  }
+
+  /**
+   * Stop periodic refresh (call on logout)
+   */
+  stopPeriodicRefresh(): void {
+    if (this.refreshInterval) {
+      clearInterval(this.refreshInterval);
+      this.refreshInterval = null;
+    }
   }
 
   /**
@@ -87,6 +116,7 @@ export class PermissionService {
    */
   clearPermissions(): void {
     this.userPermissions = [];
+    this.stopPeriodicRefresh();
   }
 
   /**

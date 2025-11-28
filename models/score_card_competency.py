@@ -24,7 +24,7 @@ class ScoreCardCompetency(db.Model):
     library_item = db.relationship('CompetenciesLibrary')
 
     def to_dict(self):
-        return {
+        result = {
             'id': self.id,
             'score_card_id': self.score_card_id,
             'library_id': self.library_id,
@@ -35,3 +35,10 @@ class ScoreCardCompetency(db.Model):
             'created_at': self.created_at.isoformat(),
             'updated_at': self.updated_at.isoformat()
         }
+        # Include library item data if available
+        if self.library_item:
+            result['library_item'] = {
+                'min_proficiency_level': self.library_item.min_proficiency_level,
+                'max_proficiency_level': self.library_item.max_proficiency_level
+            }
+        return result

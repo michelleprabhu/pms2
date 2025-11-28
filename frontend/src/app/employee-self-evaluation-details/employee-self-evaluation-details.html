@@ -108,36 +108,34 @@
         <div class="tab-content" *ngIf="activeTab === 'goals'">
           <div class="rating-summary">
             <div class="summary-item">
-              <span class="summary-label">Weighted Average Rating:</span>
-              <span class="summary-value">{{ getWeightedAverageRating() }}</span>
+              <span class="summary-label">Goals Weightage:</span>
+              <span class="summary-value">{{ goalsWeightage }}%</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Your Goals Score:</span>
+              <span class="summary-value">{{ formatScore(getTotalGoalsScore()) }} / {{ goalsWeightage }}</span>
             </div>
           </div>
 
-          <!-- Personal Goals -->
+          <!-- Goals (All goals displayed together) -->
           <div class="goal-section">
-            <h3 class="subsection-title">Personal Goals</h3>
             <div class="eval-table-container">
               <table class="eval-table">
                 <thead>
                   <tr>
                     <th>S.No</th>
                     <th>Goal</th>
-                    <th>Weight</th>
+                    <th>Weight (%)</th>
+                    <th>Your Rating (1-5)</th>
+                    <th>Score</th>
                     <th>Your Comments</th>
-                    <th>Your Rating</th>
                   </tr>
                 </thead>
                 <tbody>
-                  <tr *ngFor="let goal of getGoalsByType('Personal Goal'); let i = index">
+                  <tr *ngFor="let goal of goals; let i = index">
                     <td>{{ i + 1 }}</td>
                     <td class="goal-name">{{ goal.name }}</td>
                     <td class="weight-cell">{{ goal.weight }}%</td>
-                    <td class="comments-cell">
-                      <textarea 
-                        [(ngModel)]="goal.employeeComments" 
-                        placeholder="Enter your comments...">
-                      </textarea>
-                    </td>
                     <td class="rating-cell">
                       <input 
                         type="number" 
@@ -147,46 +145,26 @@
                         step="0.1"
                         placeholder="1-5" />
                     </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- Development Goals -->
-          <div class="goal-section">
-            <h3 class="subsection-title">Development Goals</h3>
-            <div class="eval-table-container">
-              <table class="eval-table">
-                <thead>
-                  <tr>
-                    <th>S.No</th>
-                    <th>Goal</th>
-                    <th>Weight</th>
-                    <th>Your Comments</th>
-                    <th>Your Rating</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr *ngFor="let goal of getGoalsByType('Development Goal'); let i = index">
-                    <td>{{ i + 1 }}</td>
-                    <td class="goal-name">{{ goal.name }}</td>
-                    <td class="weight-cell">{{ goal.weight }}%</td>
+                    <td class="score-cell">
+                      <span *ngIf="goal.employeeRating">
+                        {{ formatScore(getGoalScore(goal)) }}
+                      </span>
+                      <span *ngIf="!goal.employeeRating" style="color: #999;">-</span>
+                    </td>
                     <td class="comments-cell">
                       <textarea 
                         [(ngModel)]="goal.employeeComments" 
                         placeholder="Enter your comments...">
                       </textarea>
                     </td>
-                    <td class="rating-cell">
-                      <input 
-                        type="number" 
-                        [(ngModel)]="goal.employeeRating" 
-                        min="1" 
-                        max="5" 
-                        step="0.1"
-                        placeholder="1-5" />
-                    </td>
+                  </tr>
+                  <tr *ngIf="goals.length === 0">
+                    <td colspan="6" class="empty-message">No goals found</td>
+                  </tr>
+                  <tr *ngIf="goals.length > 0" class="total-row" style="background-color: #f0f0f0; font-weight: bold;">
+                    <td colspan="4" style="text-align: right; padding-right: 20px;">Total Goals Score:</td>
+                    <td style="font-size: 16px; color: #8B4513;">{{ formatScore(getTotalGoalsScore()) }}</td>
+                    <td></td>
                   </tr>
                 </tbody>
               </table>
@@ -198,8 +176,16 @@
         <div class="tab-content" *ngIf="activeTab === 'competencies'">
           <div class="rating-summary">
             <div class="summary-item">
-              <span class="summary-label">Average Rating:</span>
-              <span class="summary-value">{{ calculateAverageRating(competencies) }}</span>
+              <span class="summary-label">Competencies Weightage:</span>
+              <span class="summary-value">{{ competenciesWeightage }}%</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Your Competencies Score:</span>
+              <span class="summary-value">{{ formatScore(getTotalCompetenciesScore()) }} / {{ competenciesWeightage }}</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Weight per Competency:</span>
+              <span class="summary-value">{{ formatScore(getCompetencyWeight()) }}%</span>
             </div>
           </div>
 
@@ -209,9 +195,9 @@
                 <tr>
                   <th>S.No</th>
                   <th>Competency</th>
-                  <th>Description</th>
-                  <th>Min Prof.</th>
-                  <th>Max Prof.</th>
+                  <th>Weight (%)</th>
+                  <th>Your Rating (1-5)</th>
+                  <th>Score</th>
                   <th>Your Comments</th>
                   <th>Your Rating</th>
                 </tr>
@@ -220,15 +206,7 @@
                 <tr *ngFor="let competency of competencies; let i = index">
                   <td>{{ i + 1 }}</td>
                   <td class="goal-name">{{ competency.name }}</td>
-                  <td>{{ competency.description }}</td>
-                  <td>{{ competency.minProficiency }}</td>
-                  <td>{{ competency.maxProficiency }}</td>
-                  <td class="comments-cell">
-                    <textarea 
-                      [(ngModel)]="competency.employeeComments" 
-                      placeholder="Enter your comments...">
-                    </textarea>
-                  </td>
+                  <td class="weight-cell">{{ formatScore(getCompetencyWeight()) }}%</td>
                   <td class="rating-cell">
                     <input 
                       type="number" 
@@ -238,6 +216,26 @@
                       step="0.1"
                       placeholder="1-5" />
                   </td>
+                  <td class="score-cell">
+                    <span *ngIf="competency.employeeRating">
+                      {{ formatScore(getCompetencyScore(competency)) }}
+                    </span>
+                    <span *ngIf="!competency.employeeRating" style="color: #999;">-</span>
+                  </td>
+                  <td class="comments-cell">
+                    <textarea 
+                      [(ngModel)]="competency.employeeComments" 
+                      placeholder="Enter your comments...">
+                    </textarea>
+                  </td>
+                </tr>
+                <tr *ngIf="competencies.length === 0">
+                  <td colspan="6" class="empty-message">No competencies found</td>
+                </tr>
+                <tr *ngIf="competencies.length > 0" class="total-row" style="background-color: #f0f0f0; font-weight: bold;">
+                  <td colspan="4" style="text-align: right; padding-right: 20px;">Total Competencies Score:</td>
+                  <td style="font-size: 16px; color: #8B4513;">{{ formatScore(getTotalCompetenciesScore()) }}</td>
+                  <td></td>
                 </tr>
               </tbody>
             </table>
@@ -248,8 +246,16 @@
         <div class="tab-content" *ngIf="activeTab === 'values'">
           <div class="rating-summary">
             <div class="summary-item">
-              <span class="summary-label">Average Rating:</span>
-              <span class="summary-value">{{ calculateAverageRating(values) }}</span>
+              <span class="summary-label">Values Weightage:</span>
+              <span class="summary-value">{{ valuesWeightage }}%</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Your Values Score:</span>
+              <span class="summary-value">{{ formatScore(getTotalValuesScore()) }} / {{ valuesWeightage }}</span>
+            </div>
+            <div class="summary-item">
+              <span class="summary-label">Weight per Value:</span>
+              <span class="summary-value">{{ formatScore(getValueWeight()) }}%</span>
             </div>
           </div>
 
@@ -259,20 +265,17 @@
                 <tr>
                   <th>S.No</th>
                   <th>Value</th>
+                  <th>Weight (%)</th>
+                  <th>Your Rating (1-5)</th>
+                  <th>Score</th>
                   <th>Your Comments</th>
-                  <th>Your Rating</th>
                 </tr>
               </thead>
               <tbody>
                 <tr *ngFor="let value of values; let i = index">
                   <td>{{ i + 1 }}</td>
                   <td class="goal-name">{{ value.name }}</td>
-                  <td class="comments-cell">
-                    <textarea 
-                      [(ngModel)]="value.employeeComments" 
-                      placeholder="Enter your comments...">
-                    </textarea>
-                  </td>
+                  <td class="weight-cell">{{ formatScore(getValueWeight()) }}%</td>
                   <td class="rating-cell">
                     <input 
                       type="number" 
@@ -282,9 +285,85 @@
                       step="0.1"
                       placeholder="1-5" />
                   </td>
+                  <td class="score-cell">
+                    <span *ngIf="value.employeeRating">
+                      {{ formatScore(getValueScore(value)) }}
+                    </span>
+                    <span *ngIf="!value.employeeRating" style="color: #999;">-</span>
+                  </td>
+                  <td class="comments-cell">
+                    <textarea 
+                      [(ngModel)]="value.employeeComments" 
+                      placeholder="Enter your comments...">
+                    </textarea>
+                  </td>
+                </tr>
+                <tr *ngIf="values.length > 0" class="total-row" style="background-color: #f0f0f0; font-weight: bold;">
+                  <td colspan="4" style="text-align: right; padding-right: 20px;">Total Values Score:</td>
+                  <td style="font-size: 16px; color: #8B4513;">{{ formatScore(getTotalValuesScore()) }}</td>
+                  <td></td>
                 </tr>
               </tbody>
             </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Performance Score Summary Card -->
+      <div class="performance-summary-card">
+        <div class="performance-card-header">
+          <h3 class="performance-card-title">
+            <i class="fas fa-chart-line"></i> Performance Score Summary
+          </h3>
+        </div>
+        
+        <div class="performance-score-grid">
+          <div class="performance-score-item">
+            <div class="score-label">Goals</div>
+            <div class="score-value">
+              <span class="score-number">{{ formatScore(getTotalGoalsScore()) }}</span>
+              <span class="score-max">/ {{ goalsWeightage }}</span>
+            </div>
+            <div class="score-percentage">{{ getGoalsPercentage().toFixed(1) }}%</div>
+            <div class="score-progress-bar">
+              <div class="score-progress-fill" [style.width.%]="getGoalsPercentage()"></div>
+            </div>
+          </div>
+
+          <div class="performance-score-item">
+            <div class="score-label">Competencies</div>
+            <div class="score-value">
+              <span class="score-number">{{ formatScore(getTotalCompetenciesScore()) }}</span>
+              <span class="score-max">/ {{ competenciesWeightage }}</span>
+            </div>
+            <div class="score-percentage">{{ getCompetenciesPercentage().toFixed(1) }}%</div>
+            <div class="score-progress-bar">
+              <div class="score-progress-fill" [style.width.%]="getCompetenciesPercentage()"></div>
+            </div>
+          </div>
+
+          <div class="performance-score-item">
+            <div class="score-label">Values</div>
+            <div class="score-value">
+              <span class="score-number">{{ formatScore(getTotalValuesScore()) }}</span>
+              <span class="score-max">/ {{ valuesWeightage }}</span>
+            </div>
+            <div class="score-percentage">{{ getValuesPercentage().toFixed(1) }}%</div>
+            <div class="score-progress-bar">
+              <div class="score-progress-fill" [style.width.%]="getValuesPercentage()"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="performance-final-score">
+          <div class="final-score-label">Final Cumulative Score</div>
+          <div class="final-score-value">
+            <span class="final-score-number">{{ formatScore(getFinalCumulativeScore()) }}</span>
+            <span class="final-score-max">/ 100</span>
+          </div>
+          <div class="final-score-percentage">{{ getFinalPercentage().toFixed(1) }}%</div>
+          <div class="final-score-progress-bar">
+            <div class="final-score-progress-fill" [style.width.%]="getFinalPercentage()"></div>
           </div>
         </div>
       </div>
@@ -296,5 +375,13 @@
       </div>
     </div>
   </div>
+
+  <!-- Review Period Check Modal -->
+  <app-review-period-check-modal
+    *ngIf="showReviewPeriodModal"
+    [reviewPeriod]="reviewPeriodData"
+    (bypassConfirmed)="onBypassConfirmed()"
+    (cancelled)="onModalCancelled()">
+  </app-review-period-check-modal>
 </div>
 

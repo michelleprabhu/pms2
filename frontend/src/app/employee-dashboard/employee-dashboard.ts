@@ -1,6 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
+import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { PermissionService } from '../../services/permission.service';
 
 @Component({
@@ -9,14 +10,50 @@ import { PermissionService } from '../../services/permission.service';
   templateUrl: './employee-dashboard.html',
   styleUrl: './employee-dashboard.css',
 })
-export class EmployeeDashboard {
+export class EmployeeDashboard implements OnInit {
   isSidebarCollapsed = false;
-  employeeName = 'Sarah Johnson';
+  employeeName = '';
+  private apiUrl = 'http://localhost:5003/api';
 
   constructor(
     private router: Router,
-    public permissionService: PermissionService
+    public permissionService: PermissionService,
+    private http: HttpClient
   ) {}
+
+  ngOnInit() {
+    this.loadEmployeeName();
+  }
+
+  loadEmployeeName() {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      this.employeeName = 'Employee';
+      return;
+    }
+
+    const headers = new HttpHeaders({
+      'Authorization': `Bearer ${token}`
+    });
+
+    this.http.get(`${this.apiUrl}/current-user`, { headers }).subscribe({
+      next: (user: any) => {
+        if (user.employee && user.employee.full_name) {
+          this.employeeName = user.employee.full_name;
+        } else if (user.username) {
+          this.employeeName = user.username;
+        } else if (user.email) {
+          this.employeeName = user.email.split('@')[0];
+        } else {
+          this.employeeName = 'Employee';
+        }
+      },
+      error: (err) => {
+        console.error('Failed to load user data:', err);
+        this.employeeName = 'Employee';
+      }
+    });
+  }
 
   toggleSidebar() {
     this.isSidebarCollapsed = !this.isSidebarCollapsed;
